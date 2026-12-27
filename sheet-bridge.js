@@ -6,8 +6,8 @@
  * TEK AYAR: aşağıdaki adresi Apps Script "Web uygulaması URL'si" ile değiştirin.
  */
 (function () {
-  var API_URL = "
-"; // kopya tablonun /exec adresi
+  var API_URL = 
+
 
   var ready = /^https:\/\/script\.google\.com\/macros\//.test(API_URL);
   if (!ready) console.warn("[AROMABAR] sheet-bridge.js içindeki API_URL henüz ayarlanmadı.");
