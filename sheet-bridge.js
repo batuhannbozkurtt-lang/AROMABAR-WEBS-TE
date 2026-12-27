@@ -6,7 +6,7 @@
  * TEK AYAR: aşağıdaki adresi Apps Script "Web uygulaması URL'si" ile değiştirin.
  */
 (function () {
-  var API_URL = "AKfycbz0i4TzPrd-E_j3_xF4FVzn-q8VVHNnd0LrgdMhU1Pt1HoaAnPktMgsnNlzkLBWRDRw
+  var API_URL = "
 "; // kopya tablonun /exec adresi
 
   var ready = /^https:\/\/script\.google\.com\/macros\//.test(API_URL);
