@@ -6,7 +6,7 @@
  * TEK AYAR: aşağıdaki adresi Apps Script "Web uygulaması URL'si" ile değiştirin.
  */
 (function () {
-  var API_URL = "BURAYA_KOPYA_WEB_APP_URL"; // kopya tablonun /exec adresi
+  var API_URL = https://script.google.com/macros/s/AKfycbyhTAN4i-G1HgIPUOI3YD40GFFPxLf7OrHuCFckunXMK5U1WE8oYTHTZOSYKBl4C3Mikw/exec
 
   var ready = /^https:\/\/script\.google\.com\/macros\//.test(API_URL);
   console.log("[SATIŞ] bağlı adres:", API_URL);
