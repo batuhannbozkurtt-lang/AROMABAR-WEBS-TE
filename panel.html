@@ -1,0 +1,25 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>AromaBar Site Paneli</title><link rel="stylesheet" href="shop.css">
+<style>body{margin:0;font:16px system-ui;background:#f6f3e8}.abOver{position:static;min-height:100vh}select{padding:10px;width:100%}label{display:block;margin-top:12px;font-weight:600}</style></head>
+<body><div class="abOver"><header><a href="index.html">← Site</a></header><main id="m"><h1>Site Paneli</h1><input id="pw" type="password" placeholder="Yönetici şifresi"><button class="abBtn" id="go">Giriş</button></main></div>
+<script src="sheet-bridge.js"></script><script>
+let pin='',S={},sec='genel';const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(p,method='GET',body){const r=await fetch('/api/'+p,{method,headers:{'x-admin-pin':pin},body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+const SEC={genel:'Genel (slogan, sosyal bağlantılar)',kartlar:'Ana sayfa kartları',fiyat:'Fiyatlar',blog:'Blog yazıları','sayfa-hakkimizda':'Hakkımızda','sayfa-iletisim':'İletişim','sayfa-iade':'İade ve Değişim','sayfa-mesafeli':'Mesafeli Satış Sözleşmesi','sayfa-kvkk':'KVKK','sayfa-gizlilik':'Gizlilik ve Çerez'};
+const fld=(k,t,v,type)=>`<label>${t}</label>`+(type==='area'?`<textarea data-k="${k}" rows="12">${E(v)}</textarea>`:`<input data-k="${k}" value="${E(v)}">`)+(k.endsWith('gorsel')?`<input type="file" accept="image/*" data-up="${k}">`:'');
+const post=(p,i)=>fld(i+'.baslik','Başlık',p.baslik)+fld(i+'.gorsel','Görsel bağlantısı',p.gorsel)+fld(i+'.metin','Metin',p.metin,'area');
+function draw(){const v=S[sec]||{};let h='';
+ if(sec==='genel')h=['slogan','instagram','shopier','whatsapp'].map(k=>fld(k,k,v[k])).join('');
+ else if(sec==='fiyat')h=['CLASSIC','LUX','DELUX'].flatMap(s=>['10 ml','30 ml','50 ml','100 ml'].map(m=>fld(s+' '+m,s+' '+m+' (TL, boşsa gizli)',v[s+' '+m]))).join('');
+ else if(sec==='kartlar')h=['Parfümler','Çubuklu','Su bazlı','Kartuş','Nebu','Cihaz'].map((n,i)=>fld(i+'.baslik',n+' başlığı',v[i]?.baslik)+fld(i+'.gorsel',n+' görseli',v[i]?.gorsel)).join('');
+ else if(sec==='blog')h=[{},...(Array.isArray(v)?v:[])].map((p,i)=>`<h3>${i?'Yazı '+i:'Yeni yazı'}</h3>`+post(p,i)).join('<hr>');
+ else h=post(v,0).replace(/data-(k|up)="0\./g,'data-$1="');
+ $('#m').innerHTML=`<h1>Site Paneli</h1><select id="sec">${Object.entries(SEC).map(([k,t])=>`<option value="${k}" ${k===sec?'selected':''}>${t}</option>`).join('')}</select>${h}<p>Metinde boş satır yeni paragraf, “## ” alt başlık yapar.</p><button class="abBtn" id="save">Kaydet</button>`}
+function collect(){const o={};document.querySelectorAll('[data-k]').forEach(el=>{const [a,b]=el.dataset.k.split('.');if(b===undefined)o[a]=el.value.trim();else (o[a]??={})[b]=el.value.trim()});
+ if(sec==='blog')return Object.values(o).filter(p=>p.baslik);if(sec==='kartlar')return Object.values(o);return o}
+document.addEventListener('click',async e=>{try{
+ if(e.target.id==='go'){pin=$('#pw').value;await api('staff/admin-login','POST',{password:pin});S=await api('content');draw()}
+ if(e.target.id==='save'){const value=collect();await api('content','PUT',{key:sec,value});S[sec]=value;draw();alert('Kaydedildi')}}catch(x){alert(x.message)}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='sec'){sec=t.value;draw()}
+ if(t.dataset.up&&t.files[0]){try{const im=await createImageBitmap(t.files[0]),c=document.createElement('canvas'),k=Math.min(1,1400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const d=await api('content/image','POST',{image:c.toDataURL('image/jpeg',.8)});$(`[data-k="${t.dataset.up}"]`).value=d.url;alert('Yüklendi. Kaydet’e basın.')}catch(x){alert(x.message)}}});
+</script></body></html>
