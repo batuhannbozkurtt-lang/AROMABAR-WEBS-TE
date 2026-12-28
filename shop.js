@@ -7,22 +7,17 @@ const CATS=['Parfümler','Çubuklu Oda Kokuları','Su Bazlı Kokular','Kartuşla
 const api=async(p,method='GET',body,h={})=>{const r=await fetch('/api/'+p,{method,headers:h,body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Hata');return d};
 function shopKey(i){const c=String(i.Kod).trim()[0];return c==='W'?'w':c==='U'?'u':'m'}
 function shopImg(i){return 'img/'+shopKey(i)+'.webp'}
-const tierOf = (kod) => String(kod || '').trim().split(/\s+/).pop().toUpperCase();
-const priceFor = (kod, ml) => Number((SITE.fiyat || {})[tierOf(kod) + ' ' + ml]) || 0;
+const price=c=>Number((SITE.fiyat||{})[c.kod.split(' ').pop()+' '+c.ml])||0;
 const total=()=>shopCart.every(price)?shopCart.reduce((a,c)=>a+price(c)*c.n,0):0;
 const tl=n=>n?'₺ '+n.toFixed(2):'';
 const rich=t=>String(t||'').split(/\n{2,}/).map(p=>p.startsWith('## ')?`<h2>${E(p.slice(3))}</h2>`:`<p>${E(p).replace(/\n/g,'<br>')}</p>`).join('');
 const safeUrl=u=>/^https?:\/\//i.test(u||'')?E(u):'';
 const pic=u=>safeUrl(u)?`<img src="${safeUrl(u)}" alt="">`:'';
 function shopCount(){put('ab_cart',shopCart);const b=document.querySelector('#shopCartBtn b');if(b)b.textContent=shopCart.reduce((a,c)=>a+c.n,0)}
-function shopAdd(kod, ml) {
-  const i = catalog.find(p => p.Kod === kod);
-  if (!i || !ml) return;
-  const x = shopCart.find(c => c.kod === kod && c.ml === ml);
-  x ? x.n++ : shopCart.push({ kod, ad: i.Muadil, ml, n: 1 });
-  shopCount();
-  document.getElementById('closeDetailModal')?.click();
-  drawer();
+function shopAdd(kod){
+  const i=catalog.find(p=>p.Kod===kod);if(!i)return;
+  const x=shopCart.find(c=>c.kod===kod&&c.ml==='50 ml');x?x.n++:shopCart.push({kod,ad:i.Muadil,ml:'50 ml',n:1});
+  shopCount();document.getElementById('closeDetailModal')?.click();drawer();
 }
 const rows=(edit)=>shopCart.map((c,i)=>`<div class="abItem"><img src="img/${shopKey({Kod:c.kod})}.webp" alt=""><div><b>${E(c.kod)}</b> ${E(c.ad)}<br>
  ${edit?`<select data-ml="${i}">${['10 ml','30 ml','50 ml','100 ml'].map(v=>`<option ${v===c.ml?'selected':''}>${v}</option>`).join('')}</select> <b>${tl(price(c))}</b><br><button type="button" class="q" data-q="-1" data-i="${i}">−</button> ${c.n} <button type="button" class="q" data-q="1" data-i="${i}">+</button> <a href="#" data-del="${i}">Kaldır</a>`:`${E(c.ml)} × ${c.n} <b>${tl(price(c)*c.n)}</b>`}</div></div>`).join('')||'<p>Sepetiniz boş.</p>';
@@ -97,19 +92,7 @@ openDetailModal=function(kod){
   const body=document.querySelector('#detailModal .modal-body');let box=body.querySelector('.shop-modal-img');
   document.getElementById('modalCompareBtn').textContent=t('compareAdd');
   if(!box){box=document.createElement('div');box.className='shop-modal-img';body.prepend(box)}
-  const k=shopKey(i);box.innerHTML=`<img src="img/${k}.webp" alt="$i$e"><img src="img/${k}2.webp" alt="Kutu">`;
-  let pickedMl=(window._cardMl&&window._cardMl[kod])||'';
-  let picker=body.querySelector('.ab-ml-box');
-  if(!picker){picker=document.createElement('div');picker.className='ab-ml-box';box.insertAdjacentElement('afterend',picker);}
-  const renderModalMl=()=>{
-    picker.innerHTML=`<div class="ab-ml-pills">${['30 ml','50 ml','100 ml'].map(v=>`<button type="button" class="ab-ml-btn${pickedMl===v?' is-active':''}" data-ml="${v}">${v}</button>`).join('')}</div><div class="ab-ml-price">${pickedMl?tl(priceFor(kod,pickedMl)):'Hacim seçin'}</div>`;
-    const btn=document.getElementById('modalCompareBtn');if(btn)btn.disabled=!pickedMl;
-  };
-  renderModalMl();
-  picker.onclick=(e)=>{const b=e.target.closest('[data-ml]');if(!b)return;pickedMl=b.dataset.ml;window._cardMl=Object.assign(window._cardMl||{},{[kod]:pickedMl});renderModalMl();};
-  const oldBtn=document.getElementById('modalCompareBtn');
-  if(oldBtn){const clone=oldBtn.cloneNode(true);oldBtn.replaceWith(clone);clone.textContent=t('compareAdd');clone.disabled=!pickedMl;clone.addEventListener('click',(e)=>{e.preventDefault();e.stopPropagation();if(!pickedMl)return;shopAdd(kod,pickedMl);});}
-};
+  const k=shopKey(i);box.innerHTML=`<img src="img/${k}.webp" alt="Şişe"><img src="img/${k}2.webp" alt="Kutu">`;
 };
 (async function(){
   const admin=document.getElementById('openAdminBtn'),icon=(id,path,fn,extra='')=>{const b=document.createElement('button');b.type='button';b.id=id;b.className='abIcon';b.innerHTML=`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${path}"/></svg>${extra}`;b.onclick=fn;admin.before(b)};
