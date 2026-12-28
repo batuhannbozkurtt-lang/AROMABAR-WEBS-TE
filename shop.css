@@ -31,3 +31,9 @@ html,body{height:auto!important;overflow-y:auto!important}#abFoot{z-index:2;flex
 #openAdminBtn{display:none!important}
 body.modal-open,html.modal-open{overflow:hidden!important;height:100%!important}
 #adminLoginModal,.modal-backdrop,[id*="adminPanel"],[id*="AdminPanel"],.admin-panel-backdrop{z-index:100050!important}
+.ab-ml-box{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.ab-ml-pills{display:inline-flex;gap:6px}
+.ab-ml-btn{border:1px solid #5B8265;background:#fff;color:#1e3325;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.ab-ml-btn.is-active{background:#1e3325;color:#f3d77a;font-weight:700}
+.ab-ml-price{font-weight:700;color:#1e3325;font-size:14px}
+button:disabled.ab-add-disabled,#modalCompareBtn:disabled{opacity:.45;cursor:not-allowed}
