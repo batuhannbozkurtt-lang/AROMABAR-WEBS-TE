@@ -13,8 +13,8 @@
 :has(>.perfume-card){grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important}.shop-img{height:190px!important}
 #abNav{display:flex;gap:18px;flex-wrap:wrap}#abNav a{color:#f3d77a;text-decoration:none;font-weight:600}
 .abIcon{position:relative;background:none;border:0;color:#f3d77a;cursor:pointer;padding:6px}.abIcon b{position:absolute;top:-4px;right:-4px;background:var(--a);color:var(--g);border-radius:99px;font-size:11px;min-width:17px;line-height:17px}
-#abFoot{background:transparent;color:#1e3325;padding:28px 20px;position:relative;z-index:2;border-top:1px solid rgba(30,51,37,0.12)}#abFoot .cols{max-width:1100px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
-#abFoot h4{color:#5B8265;margin:0 0 8px}#abFoot a{display:block;color:inherit;text-decoration:none;padding:3px 0}#abFoot .pay span{display:inline-block;background:#fff;color:var(--g);border-radius:4px;padding:2px 8px;margin:8px 4px 0 0;font-weight:700}
+#abFoot{background:var(--g);color:#eee8d5;padding:28px 20px;position:relative;z-index:5}#abFoot .cols{max-width:1100px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
+#abFoot h4{color:#f3d77a;margin:0 0 8px}#abFoot a{display:block;color:inherit;text-decoration:none;padding:3px 0}#abFoot .pay span{display:inline-block;background:#fff;color:var(--g);border-radius:4px;padding:2px 8px;margin:8px 4px 0 0;font-weight:700}
 .abOver{position:fixed;inset:0;z-index:100000;overflow:auto;background:#f6f3e8;color:var(--g)}
 .abOver header{background:var(--g);padding:14px 20px}.abOver header a{color:#f3d77a;font-weight:700;text-decoration:none}
 .abOver main{max-width:820px;margin:auto;padding:20px}.abOver main img{max-width:100%;border-radius:14px}.abOver h1,.abOver h2{font-family:Cinzel,Georgia,serif}
@@ -27,13 +27,13 @@
 .abStep{border-bottom:1px solid #ddd5bd;padding:14px 0}.abStep h3 span{display:inline-block;width:30px;line-height:30px;text-align:center;border-radius:99px;background:var(--g);color:#f3d77a;margin-right:10px}
 #homeView,#homeGrid{height:auto!important;max-height:none!important;min-height:0!important;flex:none!important;overflow:visible!important}
 #homeGrid{grid-template-rows:none!important;grid-auto-rows:auto!important}
-html,body{height:auto!important;overflow-y:auto!important}#abFoot{z-index:2;flex:none}
+html,body{height:auto!important;overflow-y:auto!important}#abFoot{z-index:99990;flex:none}
 #openAdminBtn{display:none!important}
-body.modal-open,html.modal-open{overflow:hidden!important;height:100%!important}
-#adminLoginModal,.modal-backdrop,[id*="adminPanel"],[id*="AdminPanel"],.admin-panel-backdrop{z-index:100050!important}
-.ab-ml-box{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
-.ab-ml-pills{display:inline-flex;gap:6px}
-.ab-ml-btn{border:1px solid #5B8265;background:#fff;color:#1e3325;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
-.ab-ml-btn.is-active{background:#1e3325;color:#f3d77a;font-weight:700}
-.ab-ml-price{font-weight:700;color:#1e3325;font-size:14px}
-button:disabled.ab-add-disabled,#modalCompareBtn:disabled{opacity:.45;cursor:not-allowed}
+.abFiyat{font-weight:700;color:#1e3325;margin:0 0 8px;text-align:center}.abFiyat.yok{color:#b3261e}
+[data-admin-tab="campaigns"],[data-admin-panel="campaigns"]{display:none!important}
+.abMl{width:100%;padding:8px;border:1px solid #DEC565;border-radius:8px;background:#fff;color:#1e3325;font:600 13px inherit;margin:6px 0}#modalCompareBtn~.abMl{width:auto;margin:0}
+.cp-card .cp-price{display:none!important}#previewPrice{display:block!important}.abAdd{padding:9px}
+#abTicker{flex:1 1 320px;max-width:560px;overflow:hidden;white-space:nowrap;background:#5B8265;border:1px solid #DEC565;border-radius:999px;color:#fff;font-weight:700;padding:7px 0}#abTicker[hidden]{display:none}
+#abTicker span{display:inline-block;padding-left:100%;animation:abKay 18s linear infinite}@keyframes abKay{to{transform:translateX(-100%)}}
+@media(max-width:760px){#homeView .home-head-right{width:100%}#abTicker{max-width:100%}}
+@media(min-width:761px){#homeView .home-head-right{flex:1 1 360px;flex-direction:column;align-items:flex-end;margin-left:auto}#abTicker{flex:none;width:100%}}
