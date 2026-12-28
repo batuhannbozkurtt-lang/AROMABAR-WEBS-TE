@@ -2,7 +2,7 @@
 <style>body{margin:0;font:16px system-ui;background:#f6f3e8}.abOver{position:static;min-height:100vh}select{padding:10px;width:100%}label{display:block;margin-top:12px;font-weight:600}</style></head>
 <body><div class="abOver"><header><a href="index.html">← Site</a></header><main id="m"><h1>Site Paneli</h1><input id="pw" type="password" placeholder="Yönetici şifresi"><button class="abBtn" id="go">Giriş</button></main></div>
 <script src="sheet-bridge.js"></script><script>
-let pin='2580',S={},sec='genel';const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let pin='',S={},sec='genel';const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(p,method='GET',body){const r=await fetch('/api/'+p,{method,headers:{'x-admin-pin':pin},body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
 const SEC={genel:'Genel (slogan, sosyal bağlantılar)',kartlar:'Ana sayfa kartları',fiyat:'Fiyatlar',blog:'Blog yazıları','sayfa-hakkimizda':'Hakkımızda','sayfa-iletisim':'İletişim','sayfa-iade':'İade ve Değişim','sayfa-mesafeli':'Mesafeli Satış Sözleşmesi','sayfa-kvkk':'KVKK','sayfa-gizlilik':'Gizlilik ve Çerez'};
 const fld=(k,t,v,type)=>`<label>${t}</label>`+(type==='area'?`<textarea data-k="${k}" rows="12">${E(v)}</textarea>`:`<input data-k="${k}" value="${E(v)}">`)+(k.endsWith('gorsel')?`<input type="file" accept="image/*" data-up="${k}">`:'');
