@@ -43,7 +43,8 @@ function modalState(kod){const btn=document.getElementById('modalCompareBtn');co
   let s=document.getElementById('abModalMl');if(!s){s=mlSelect(kod);s.id='abModalMl';btn.after(s)}fill(s,kod);state(btn,kod,out(i.Kod,i.Muadil))}
 function addProduct(id){const p=categoryProducts.find(x=>String(x.id)===String(id));if(!p||uOut(id))return;
   const x=shopCart.find(c=>c.urun===p.id);x?x.n++:shopCart.push({urun:p.id,kod:'',ad:p.name,ml:'',f:uPrice(p),img:p.imageUrl||'',n:1});shopCount();drawer()}
-function ticker(){const host=document.querySelector('#homeView .home-head-right');if(!host)return;const text=((SITE.duyuru||{}).metin||'').trim();
+function ticker(){const host=document.querySelector('#homeView .home-head-right');if(!host)return;const text=((SITE.duyuru||ls('ab_duyuru',null)||{}).metin||'').trim();
+if(SITE.duyuru)put('ab_duyuru',SITE.duyuru);
   let el=document.getElementById('abTicker');if(!el){el=document.createElement('div');el.id='abTicker';el.innerHTML='<span></span>';host.prepend(el)}
   el.hidden=!text;setTxt(el.firstChild,text);el.firstChild.style.animationDuration=Math.max(12,text.length/5)+'s'}
 const tl=n=>n?'₺ '+n.toFixed(2):'';
@@ -148,6 +149,7 @@ openDetailModal=function(kod){
   new MutationObserver(()=>shopOrders()).observe(document.getElementById('adminModal'),{attributes:true,attributeFilter:['class']});
   const tab=document.querySelector('[data-admin-tab="staff"]');tab.removeAttribute('data-i18n');tab.textContent='Siparişler & Şifre';
   shopCount();renderCatalog();priceTags();new MutationObserver(priceTags).observe(document.getElementById('perfumeView'),{childList:true,subtree:true});new MutationObserver(priceTags).observe(document.getElementById('categoryView'),{childList:true,subtree:true});decorate();hashRoute();addEventListener('hashchange',hashRoute);
+  ticker();
   try{localStorage.removeItem('ab_site')}catch(e){}
   try{SITE=await api('content')}catch(e){}
   loaded=true;decorate();priceTags();ticker();if(location.hash.startsWith('#s='))hashRoute();
