@@ -74,8 +74,8 @@ function checkout(){
   const f=(n,p,t='text',req=true)=>`<input name="${n}" type="${t}" placeholder="${p}" value="${E(payData[n])}" ${req?'required':''}>`;
   const step=(n,t,body)=>`<div class="abStep"><h3><span>${n}</span>${t}</h3>${payStep===n?body:''}</div>`;
   overlay('shopPay',`<form id="abPayForm">${step(1,'Adres',f('email','E-posta','email')+f('isim','Ad')+f('soyad','Soyad')+f('adres','Adres')+f('daire','Apartman, daire','text',false)+f('posta','Posta kodu','text',false)+f('il','İl')+f('ilce','İlçe')+f('tel','Telefon','tel')+'<button class="abBtn">Kargo ile Devam Et</button>')}
-   ${step(2,'Kargo',['Yurtiçi Kargo','Aras Kargo','PTT Kargo'].map((v,i)=>`<label class="abSec"><input type="radio" name="kargo" value="${v}" ${(payData.kargo?payData.kargo===v:!i)?'checked':''}> ${v}</label>`).join('')+'<button class="abBtn">Ödeme ile Devam Et</button>')}
-   ${step(3,'Ödeme',['Kredi / banka kartı'].map((v,i)=>`<label class="abSec"><input type="radio" name="od" value="${v}" ${i?'':'checked'}> ${v}</label>`).join('')+'<p>Test aşaması: karttan henüz ödeme alınmaz.</p><button class="abBtn">Siparişi Tamamla</button>')}</form>
+   `<input type="hidden" name="kargo" value="Ücretsiz Kargo"><div class="abSec abFreeShip">Ücretsiz Kargo</div>`
+${step(2,'Ödeme',['Banka / Kredi Kartı']).map((v,i)=>`<label class="abSec"><input type="radio" name="od" value="${v}" ${i?'':'checked'}>${v}</label>`).join('')}+'<p>Test aşaması: karttan henüz ödeme alınmaz.</p><button class="abBtn">Siparişi Tamamla</button>')}</form>
    <div>${rows(false)}${total()?`${discount()}${ship().html}<h2>Toplam ${tl(total()+ship().fee)}</h2>`:''}</div>`,true);
 }
 document.addEventListener('submit',async e=>{
