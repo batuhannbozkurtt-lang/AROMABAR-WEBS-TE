@@ -97,13 +97,15 @@ async function page(k){
   const body=k==='blog'?((SITE.blog||[]).map(p=>`<article><h2>${E(p.baslik)}</h2>${pic(p.gorsel)}${rich(p.metin)}</article>`).join('')||'<p>Henüz yazı yok.</p>'):rich(c.metin||'Bu sayfanın içeriği henüz eklenmedi.');
   overlay('abPage',`${pic(c.gorsel)}<h1>${E(c.baslik||PAGES[k])}</h1>${body}`);
 }
+const IMZA=[...document.querySelectorAll('#homeView .home-head div')].find(d=>d.textContent.trim().startsWith('Design & Development'));
 function decorate(){
   const g=SITE.genel||{},link=(h,t)=>`<a href="${h}" target="_blank" rel="noopener">${t}</a>`,pl=k=>link('#s='+k,PAGES[k]);
   document.getElementById('abNav').innerHTML=['hakkimizda','iletisim','blog'].map(pl).join('');
   document.getElementById('abFoot').innerHTML=`<div class="cols"><div><h4>AROMABAR</h4>${E(g.slogan||'Kaliteli ürünler, hızlı kargo ve kolay iade.')}</div>
    <div><h4>Alışveriş</h4>${CATS.map((t,i)=>link('#k='+i,t)).join('')}</div><div><h4>Kurumsal</h4>${['hakkimizda','iletisim','blog','hesabim'].map(pl).join('')}</div>
    <div><h4>Yardım</h4>${['iade','mesafeli','kvkk','gizlilik'].map(pl).join('')}</div></div>
-   <div class="cols pay"><div>© 2026 AROMABAR</div><div style="display:flex;gap:14px">${['instagram','shopier','whatsapp'].map(k=>safeUrl(g[k])?link(safeUrl(g[k]),k):'').join('')}</div><div><span>VISA</span><span>Mastercard</span><span>troy</span></div></div>`;
+  <div class="cols pay"><div>© 2026 AROMABAR</div><div style="display:flex;gap:14px">${['instagram','shopier','whatsapp'].map(k=>safeUrl(g[k])?link(safeUrl(g[k]),k):'').join('')}</div><div><span>VISA</span><span>Mastercard</span><span>troy</span></div></div>`;
+  if(IMZA)document.querySelector('#abFoot .pay > div').appendChild(IMZA);
   (SITE.kartlar||[]).forEach((c,i)=>{const el=document.getElementById('homeGrid')?.children[i];if(!el||!c)return;
     const h=el.querySelector('h2,h3,[class*="title"]');if(h&&c.baslik)h.textContent=c.baslik;
     if(safeUrl(c.gorsel)){el.style.backgroundImage=`linear-gradient(#1e332599,#1e3325cc),url("${c.gorsel.replace(/"/g,'')}")`;el.style.backgroundSize='cover'}});
