@@ -40,3 +40,9 @@ html,body{height:auto!important;overflow-y:auto!important}#abFoot{z-index:2;flex
 body.modal-open,html.modal-open{overflow:hidden!important;height:100%!important}
 #adminLoginModal,.modal-backdrop,[id*="adminPanel"],[id*="AdminPanel"],.admin-panel-backdrop{z-index:100050!important}
 #abFoot .cols a{background:none;color:inherit;padding:3px 0;margin:0;border-radius:0;display:block}
+/* Kayan duyuruyu başlığın yanından sağ kenara kadar uzat */
+@media (min-width:1000px){
+  #homeView .home-head{position:relative}
+  #homeView .home-head-right{position:static;padding-top:44px}
+  #abTicker{position:absolute;top:-10px;left:342px;right:0;width:auto;max-width:none}
+}
