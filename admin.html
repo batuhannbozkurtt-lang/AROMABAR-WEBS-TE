@@ -35,7 +35,7 @@
   <main>
     <section id="loginBox" class="card login">
       <h2>Yönetici Girişi</h2>
-      <input id="email" type="email" placeholder="E-posta" value="batuhann.bozkurtt@gmail.com" />
+      <input id="email" type="email" placeholder="E-posta" />
       <input id="password" type="password" placeholder="Şifre" />
       <button id="loginBtn" style="width:100%">Giriş Yap</button>
       <div id="loginErr" class="err"></div>
@@ -69,6 +69,8 @@
     const SB_URL = 'https://bsxjllxopskretjyimrr.supabase.co';
     const SB_ANON = 'sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
     let token = localStorage.getItem('ab_admin_token') || '';
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     async function api(path, opts = {}) {
       const res = await fetch(`${SB_URL}${path}`, {
@@ -131,10 +133,10 @@
         if (!rows.length) { box.innerHTML = '<p class="muted">Henüz sipariş yok.</p>'; return; }
         box.innerHTML = `<table><thead><tr><th>No</th><th>Müşteri</th><th>Tutar</th><th>Ödeme</th><th>Durum</th></tr></thead><tbody>` +
           rows.map(o => `<tr>
-            <td><b>#${o.order_no}</b><div class="muted">${new Date(o.created_at).toLocaleString('tr-TR')}</div></td>
-            <td>${o.customer_name}<div class="muted">${o.phone} • ${o.district}/${o.city}</div><div class="muted">${o.address}</div></td>
+            <td><b>#${esc(o.order_no)}</b><div class="muted">${new Date(o.created_at).toLocaleString('tr-TR')}</div></td>
+            <td>${esc(o.customer_name)}<div class="muted">${esc(o.phone)} • ${esc(o.district)}/${esc(o.city)}</div><div class="muted">${esc(o.address)}</div></td>
             <td><b>${Number(o.total).toFixed(2)} ₺</b></td>
-            <td>${o.payment_status}</td>
+            <td>${esc(o.payment_status)}</td>
             <td>
               <select data-order-id="${o.id}">
                 ${['Yeni','Hazırlanıyor','Kargoda','Teslim Edildi','İptal'].map(s => `<option ${o.order_status===s?'selected':''}>${s}</option>`).join('')}
@@ -159,8 +161,8 @@
         if (!rows.length) { box.innerHTML = '<p class="muted">Henüz ürün varyantı eklenmedi.</p>'; return; }
         box.innerHTML = `<table><thead><tr><th>Ürün</th><th>Varyant</th><th>Fiyat (₺)</th><th>Stok</th><th></th></tr></thead><tbody>` +
           rows.map(v => `<tr>
-            <td><b>${v.products?.code || ''}</b> ${v.products?.name || ''}<div class="muted">${v.products?.category || ''}</div></td>
-            <td>${v.label}</td>
+            <td><b>${esc(v.products?.code)}</b> ${esc(v.products?.name)}<div class="muted">${esc(v.products?.category)}</div></td>
+            <td>${esc(v.label)}</td>
             <td><input type="number" step="0.01" id="p_${v.id}" value="${v.price}" style="width:100px" /></td>
             <td><input type="number" id="s_${v.id}" value="${v.stock}" style="width:80px" /></td>
             <td><button data-save-var="${v.id}">Kaydet</button><span id="m_${v.id}" class="ok"></span></td>
