@@ -33,10 +33,14 @@ html,body{height:auto!important;overflow-y:auto!important}#abFoot{z-index:2;flex
 [data-admin-tab="campaigns"],[data-admin-panel="campaigns"]{display:none!important}
 .abMl{width:100%;padding:8px;border:1px solid #DEC565;border-radius:8px;background:#fff;color:#1e3325;font:600 13px inherit;margin:6px 0}#modalCompareBtn~.abMl{width:auto;margin:0}
 .cp-card .cp-price{display:none!important}#previewPrice{display:block!important}.abAdd{padding:9px}
-#abTicker{flex:1 1 320px;max-width:560px;overflow:hidden;white-space:nowrap;background:#5B8265;border:1px solid #DEC565;border-radius:999px;color:#fff;font-weight:700;padding:7px 0}#abTicker[hidden]{display:none}
+#abTicker{flex:1 1 320px;max-width:none;overflow:hidden;white-space:nowrap;background:#5B8265;border:1px solid #DEC565;border-radius:12px;color:#fff;font-weight:700;padding:7px 0}#abTicker[hidden]{display:none}
 #abTicker span{display:inline-block;padding-left:100%;animation:abKay 18s linear infinite}@keyframes abKay{to{transform:translateX(-100%)}}
 @media(max-width:760px){#homeView .home-head-right{width:100%}#abTicker{max-width:100%}}
 @media(min-width:761px){#homeView .home-head-right{flex:1 1 360px;flex-direction:column;align-items:flex-end;margin-left:auto}#abTicker{flex:none;width:100%}}
 body.modal-open,html.modal-open{overflow:hidden!important;height:100%!important}
 #adminLoginModal,.modal-backdrop,[id*="adminPanel"],[id*="AdminPanel"],.admin-panel-backdrop{z-index:100050!important}
 #abFoot .cols a{background:none;color:inherit;padding:3px 0;margin:0;border-radius:0;display:block}
+@media (min-width:761px){
+  #homeView .home-head-right{flex-wrap:wrap !important;align-items:stretch !important;gap:10px !important}
+  #abTicker{flex:0 0 100% !important;width:100% !important;max-width:none !important;margin-left:0 !important}
+}
