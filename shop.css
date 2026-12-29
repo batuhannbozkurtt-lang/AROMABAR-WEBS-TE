@@ -45,4 +45,5 @@ body.modal-open,html.modal-open{overflow:hidden!important;height:100%!important}
   #homeView .home-head{position:relative}
   #homeView .home-head-right{position:static;padding-top:44px}
   #abTicker{position:absolute;top:-10px;left:342px;right:0;width:auto;max-width:none}
+  #abFoot .pay > div > div{margin-top:10px !important;max-width:100%}
 }
