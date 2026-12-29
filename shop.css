@@ -46,4 +46,15 @@ body.modal-open,html.modal-open{overflow:hidden!important;height:100%!important}
   #homeView .home-head-right{position:static;padding-top:44px}
   #abTicker{position:absolute;top:-10px;left:342px;right:0;width:auto;max-width:none}
   #abFoot .pay > div > div{margin-top:10px !important;max-width:100%}
+  /* Alttaki imza: koyu zemin yok, tek satır */
+#abFoot .pay > div > div{background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;width:max-content;max-width:none !important}
+#abFoot .pay > div > div > span:first-child{display:none !important}
+#abFoot .pay > div > div > span:last-child{white-space:nowrap;margin:0 !important;padding:7px 18px !important;border-radius:8px}
+#abFoot .pay > div > div > span:last-child span{background:none !important;padding:0 !important;margin:0 4px !important}
+
+@media (max-width:760px){
+  #abFoot .pay > div > div{width:auto}
+  #abFoot .pay > div > div > span:last-child{white-space:normal}
+}
+  #abFoot .pay > div > div > span:last-child{background:none !important;color:#1e3325 !important;padding:0 !important}
 }
