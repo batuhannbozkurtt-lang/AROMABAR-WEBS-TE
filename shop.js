@@ -32,7 +32,7 @@ function state(btn,kod,gone){const off=gone||!pick[kod]||!loaded;if(btn.disabled
 function priceTags(){
   document.querySelectorAll('.perfume-card').forEach(card=>{const btn=card.querySelector('[data-compare-kod]');if(!btn)return;
     const i=catalog.find(p=>p.Kod===decodeURIComponent(btn.dataset.compareKod));if(!i)return;
-    let s=card.querySelector('.abMl');if(!s){s=mlSelect(i.Kod);btn.before(s)}fill(s,i.Kod);state(btn,i.Kod,out(i.Kod,i.Muadil))});
+    const gone=out(i.Kod,i.Muadil);if(btn.disabled!==gone){btn.disabled=gone;btn.style.opacity=gone?.45:1}setTxt(btn,gone?'Tükendi':t('compareAdd'))});
   document.querySelectorAll('.cp-card').forEach(card=>{const p=categoryProducts.find(x=>String(x.id)===card.dataset.cpOpen);if(!p)return;
     const body=card.querySelector('.cp-body');let pr=body.querySelector('.abFiyat');if(!pr){pr=document.createElement('div');pr.className='abFiyat';body.appendChild(pr)}
     setTxt(pr,loaded&&uPrice(p)?uPrice(p)+' ₺':'');
@@ -44,7 +44,7 @@ function modalState(kod){const btn=document.getElementById('modalCompareBtn');co
 function addProduct(id){const p=categoryProducts.find(x=>String(x.id)===String(id));if(!p||uOut(id))return;
   const x=shopCart.find(c=>c.urun===p.id);x?x.n++:shopCart.push({urun:p.id,kod:'',ad:p.name,ml:'',f:uPrice(p),img:p.imageUrl||'',n:1});shopCount();drawer()}
 function ticker(){const host=document.querySelector('#homeView .home-head-right');if(!host)return;const text=((SITE.duyuru||ls('ab_duyuru',null)||{}).metin||'').trim();
-if(SITE.duyuru)put('ab_duyuru',SITE.duyuru);
+  if(SITE.duyuru)put('ab_duyuru',SITE.duyuru);
   let el=document.getElementById('abTicker');if(!el){el=document.createElement('div');el.id='abTicker';el.innerHTML='<span></span>';host.prepend(el)}
   el.hidden=!text;setTxt(el.firstChild,text);el.firstChild.style.animationDuration=Math.max(12,text.length/5)+'s'}
 const tl=n=>n?'₺ '+n.toFixed(2):'';
@@ -74,8 +74,8 @@ function checkout(){
   const f=(n,p,t='text',req=true)=>`<input name="${n}" type="${t}" placeholder="${p}" value="${E(payData[n])}" ${req?'required':''}>`;
   const step=(n,t,body)=>`<div class="abStep"><h3><span>${n}</span>${t}</h3>${payStep===n?body:''}</div>`;
   overlay('shopPay',`<form id="abPayForm">${step(1,'Adres',f('email','E-posta','email')+f('isim','Ad')+f('soyad','Soyad')+f('adres','Adres')+f('daire','Apartman, daire','text',false)+f('posta','Posta kodu','text',false)+f('il','İl')+f('ilce','İlçe')+f('tel','Telefon','tel')+'<button class="abBtn">Kargo ile Devam Et</button>')}
-   ${step(2,'Kargo','<p>Standart kargo</p><button class="abBtn">Ödeme ile Devam Et</button>')}
-   ${step(3,'Ödeme',['Kredi / banka kartı','Havale / EFT','Kapıda ödeme'].map((v,i)=>`<p><label><input style="width:auto" type="radio" name="od" value="${v}" ${i?'':'checked'}> ${v}</label></p>`).join('')+'<p>Test aşaması: ödeme alınmaz, kart bilgisi istenmez.</p><button class="abBtn">Siparişi Tamamla</button>')}</form>
+   ${step(2,'Kargo',['Yurtiçi Kargo','Aras Kargo','PTT Kargo'].map((v,i)=>`<label class="abSec"><input type="radio" name="kargo" value="${v}" ${(payData.kargo?payData.kargo===v:!i)?'checked':''}> ${v}</label>`).join('')+'<button class="abBtn">Ödeme ile Devam Et</button>')}
+   ${step(3,'Ödeme',['Kredi / banka kartı'].map((v,i)=>`<label class="abSec"><input type="radio" name="od" value="${v}" ${i?'':'checked'}> ${v}</label>`).join('')+'<p>Test aşaması: karttan henüz ödeme alınmaz.</p><button class="abBtn">Siparişi Tamamla</button>')}</form>
    <div>${rows(false)}${total()?`${discount()}${ship().html}<h2>Toplam ${tl(total()+ship().fee)}</h2>`:''}</div>`,true);
 }
 document.addEventListener('submit',async e=>{
@@ -84,7 +84,7 @@ document.addEventListener('submit',async e=>{
   if(f.id==='abLogin'){try{const d=await api('account/'+(e.submitter.value),'POST',v);put('ab_user',d);page('hesabim')}catch(x){alert(x.message)}return}
   Object.assign(payData,v);if(payStep<3){payStep++;return checkout()}
   const p=payData,u=ls('ab_user',null);
-  try{const d=await api('orders','POST',{ad:p.isim+' '+p.soyad,tel:p.tel,adres:`${p.adres} ${p.daire||''} ${p.posta||''} ${p.ilce}/${p.il} · ${p.email}`,od:p.od,c:shopCart},u?{authorization:'Bearer '+u.token}:{});
+  try{const d=await api('orders','POST',{ad:p.isim+' '+p.soyad,tel:p.tel,adres:`${p.adres} ${p.daire||''} ${p.posta||''} ${p.ilce}/${p.il} · ${p.email}`,od:p.od,kargo:p.kargo,c:shopCart},u?{authorization:'Bearer '+u.token}:{});
     shopCart=[];shopCount();overlay('shopPay',`<h2>Siparişiniz alındı</h2><p>Sipariş no: ${Number(d.id)}</p>`)}catch(x){alert(x.message)}
 });
 async function page(k){
@@ -104,7 +104,7 @@ function decorate(){
   document.getElementById('abFoot').innerHTML=`<div class="cols"><div><h4>AROMABAR</h4>${E(g.slogan||'Kaliteli ürünler, hızlı kargo ve kolay iade.')}</div>
    <div><h4>Alışveriş</h4>${CATS.map((t,i)=>link('#k='+i,t)).join('')}</div><div><h4>Kurumsal</h4>${['hakkimizda','iletisim','blog','hesabim'].map(pl).join('')}</div>
    <div><h4>Yardım</h4>${['iade','mesafeli','kvkk','gizlilik'].map(pl).join('')}</div></div>
-  <div class="cols pay"><div>© 2026 AROMABAR</div><div style="display:flex;gap:14px">${['instagram','shopier','whatsapp'].map(k=>safeUrl(g[k])?link(safeUrl(g[k]),k):'').join('')}</div><div><span>VISA</span><span>Mastercard</span><span>troy</span></div></div>`;
+   <div class="cols pay"><div>© 2026 AROMABAR</div><div style="display:flex;gap:14px">${['instagram','shopier','whatsapp'].map(k=>safeUrl(g[k])?link(safeUrl(g[k]),k):'').join('')}</div><div><span>VISA</span><span>Mastercard</span><span>troy</span></div></div>`;
   if(IMZA)document.querySelector('#abFoot .pay > div').appendChild(IMZA);
   (SITE.kartlar||[]).forEach((c,i)=>{const el=document.getElementById('homeGrid')?.children[i];if(!el||!c)return;
     const h=el.querySelector('h2,h3,[class*="title"]');if(h&&c.baslik)h.textContent=c.baslik;
@@ -119,6 +119,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-x],[data-q
   else if(d.pay){payStep=1;if(d.pay==='cart'){document.getElementById('abDrawer').remove();overlay('shopPay',`<h1>Sepetim</h1>${rows(false)}<button class="abBtn" data-pay="1">Ödemeye geç</button>`)}else checkout()}
   else{const i=+(d.del??d.i);if(d.del!==undefined)shopCart.splice(i,1);else{shopCart[i].n=Math.max(1,shopCart[i].n+ +d.q)}shopCount();drawer()}
 });
+document.addEventListener('click',e=>{const k=e.target.closest('.perfume-card [data-compare-kod]');if(k){e.preventDefault();e.stopPropagation();openDetailModal(decodeURIComponent(k.dataset.compareKod))}},true);
 document.addEventListener('click',e=>{const b=e.target.closest('.abAdd');if(b){e.preventDefault();e.stopPropagation();addProduct(b.dataset.add)}},true);
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.classList.contains('abMl')){pick[t.dataset.kod]=t.value;priceTags();if(t.id==='abModalMl')modalState(t.dataset.kod);return}
