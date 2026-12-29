@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Aromabar Yönetim Paneli</title>
+  <style>
+    :root { --g:#5B8265; --gold:#DEC565; --dark:#1e3325; --bg:#f6f7f5; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--dark); }
+    header { background:var(--dark); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+    header h1 { margin:0; font-size:18px; color:var(--gold); letter-spacing:.5px; }
+    main { max-width:1100px; margin:20px auto; padding:0 16px; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 6px 20px rgba(0,0,0,.04); }
+    input, select, button { font:inherit; padding:10px 12px; border-radius:10px; border:1px solid #d1d5db; }
+    button { background:var(--g); color:#fff; border-color:var(--g); cursor:pointer; font-weight:600; }
+    button.alt { background:#fff; color:var(--dark); border-color:#d1d5db; }
+    .login { max-width:380px; margin:80px auto; }
+    .login input { width:100%; margin:6px 0 12px; }
+    .tabs { display:flex; gap:8px; margin-bottom:14px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid #eee; vertical-align:top; }
+    .muted { color:#6b7280; font-size:12px; }
+    .hidden { display:none !important; }
+    .ok { color:#15803d; font-size:13px; margin-left:8px; }
+    .err { color:#b91c1c; font-size:13px; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AROMABAR • Admin Panel</h1>
+    <button id="logoutBtn" class="alt hidden">Çıkış</button>
+  </header>
+
+  <main>
+    <section id="loginBox" class="card login">
+      <h2>Yönetici Girişi</h2>
+      <input id="email" type="email" placeholder="E-posta" value="batuhann.bozkurtt@gmail.com" />
+      <input id="password" type="password" placeholder="Şifre" />
+      <button id="loginBtn" style="width:100%">Giriş Yap</button>
+      <div id="loginErr" class="err"></div>
+    </section>
+
+    <section id="panelBox" class="hidden">
+      <div class="tabs">
+        <button class="alt" data-tab="orders">Siparişler</button>
+        <button class="alt" data-tab="products">Ürünler & Fiyatlar</button>
+      </div>
+
+      <div id="tab-orders" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;">Siparişler</h3>
+          <button id="refreshOrders" class="alt">Yenile</button>
+        </div>
+        <div id="ordersList">Yükleniyor...</div>
+      </div>
+
+      <div id="tab-products" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;">Ürün Varyant Fiyat & Stok</h3>
+          <button id="refreshProducts" class="alt">Yenile</button>
+        </div>
+        <div id="productsList">Yükleniyor...</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SB_URL = 'https://bsxjllxopskretjyimrr.supabase.co';
+    const SB_ANON = 'sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
+    let token = localStorage.getItem('ab_admin_token') || '';
+
+    async function api(path, opts = {}) {
+      const res = await fetch(`${SB_URL}${path}`, {
+        method: opts.method || 'GET',
+        headers: {
+          apikey: SB_ANON,
+          Authorization: `Bearer ${token || SB_ANON}`,
+          'Content-Type': 'application/json',
+          ...(opts.headers || {})
+        },
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.status === 204 ? null : res.json();
+    }
+
+    function showPanel(ok) {
+      document.getElementById('loginBox').classList.toggle('hidden', ok);
+      document.getElementById('panelBox').classList.toggle('hidden', !ok);
+      document.getElementById('logoutBtn').classList.toggle('hidden', !ok);
+      if (ok) { loadOrders(); loadProducts(); }
+    }
+
+    document.getElementById('loginBtn').onclick = async () => {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const errEl = document.getElementById('loginErr');
+      errEl.textContent = '';
+      try {
+        const res = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { apikey: SB_ANON, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error_description || data.msg || 'Giriş başarısız');
+        token = data.access_token;
+        localStorage.setItem('ab_admin_token', token);
+        showPanel(true);
+      } catch (e) { errEl.textContent = e.message; }
+    };
+
+    document.getElementById('logoutBtn').onclick = () => {
+      token = '';
+      localStorage.removeItem('ab_admin_token');
+      showPanel(false);
+    };
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.onclick = () => {
+        document.getElementById('tab-orders').classList.toggle('hidden', btn.dataset.tab !== 'orders');
+        document.getElementById('tab-products').classList.toggle('hidden', btn.dataset.tab !== 'products');
+      };
+    });
+
+    async function loadOrders() {
+      const box = document.getElementById('ordersList');
+      try {
+        const rows = await api('/rest/v1/orders?select=*&order=created_at.desc');
+        if (!rows.length) { box.innerHTML = '<p class="muted">Henüz sipariş yok.</p>'; return; }
+        box.innerHTML = `<table><thead><tr><th>No</th><th>Müşteri</th><th>Tutar</th><th>Ödeme</th><th>Durum</th></tr></thead><tbody>` +
+          rows.map(o => `<tr>
+            <td><b>#${o.order_no}</b><div class="muted">${new Date(o.created_at).toLocaleString('tr-TR')}</div></td>
+            <td>${o.customer_name}<div class="muted">${o.phone} • ${o.district}/${o.city}</div><div class="muted">${o.address}</div></td>
+            <td><b>${Number(o.total).toFixed(2)} ₺</b></td>
+            <td>${o.payment_status}</td>
+            <td>
+              <select data-order-id="${o.id}">
+                ${['Yeni','Hazırlanıyor','Kargoda','Teslim Edildi','İptal'].map(s => `<option ${o.order_status===s?'selected':''}>${s}</option>`).join('')}
+              </select>
+            </td>
+          </tr>`).join('') + `</tbody></table>`;
+        box.querySelectorAll('[data-order-id]').forEach(sel => {
+          sel.onchange = async () => {
+            await api(`/rest/v1/orders?id=eq.${sel.dataset.orderId}`, {
+              method: 'PATCH',
+              body: { order_status: sel.value }
+            });
+          };
+        });
+      } catch (e) { box.innerHTML = `<div class="err">${e.message}</div>`; }
+    }
+
+    async function loadProducts() {
+      const box = document.getElementById('productsList');
+      try {
+        const rows = await api('/rest/v1/product_variants?select=*,products(code,name,category)&order=created_at.asc');
+        if (!rows.length) { box.innerHTML = '<p class="muted">Henüz ürün varyantı eklenmedi.</p>'; return; }
+        box.innerHTML = `<table><thead><tr><th>Ürün</th><th>Varyant</th><th>Fiyat (₺)</th><th>Stok</th><th></th></tr></thead><tbody>` +
+          rows.map(v => `<tr>
+            <td><b>${v.products?.code || ''}</b> ${v.products?.name || ''}<div class="muted">${v.products?.category || ''}</div></td>
+            <td>${v.label}</td>
+            <td><input type="number" step="0.01" id="p_${v.id}" value="${v.price}" style="width:100px" /></td>
+            <td><input type="number" id="s_${v.id}" value="${v.stock}" style="width:80px" /></td>
+            <td><button data-save-var="${v.id}">Kaydet</button><span id="m_${v.id}" class="ok"></span></td>
+          </tr>`).join('') + `</tbody></table>`;
+        box.querySelectorAll('[data-save-var]').forEach(btn => {
+          btn.onclick = async () => {
+            const id = btn.dataset.saveVar;
+            await api(`/rest/v1/product_variants?id=eq.${id}`, {
+              method: 'PATCH',
+              body: {
+                price: Number(document.getElementById(`p_${id}`).value),
+                stock: Number(document.getElementById(`s_${id}`).value)
+              }
+            });
+            document.getElementById(`m_${id}`).textContent = 'Kaydedildi';
+            setTimeout(() => document.getElementById(`m_${id}`).textContent = '', 2000);
+          };
+        });
+      } catch (e) { box.innerHTML = `<div class="err">${e.message}</div>`; }
+    }
+
+    document.getElementById('refreshOrders').onclick = loadOrders;
+    document.getElementById('refreshProducts').onclick = loadProducts;
+    if (token) showPanel(true);
+  </script>
+</body>
+</html>
