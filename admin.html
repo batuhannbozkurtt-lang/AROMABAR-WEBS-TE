@@ -45,6 +45,7 @@
       <div class="tabs">
         <button class="alt" data-tab="orders">Siparişler</button>
         <button class="alt" data-tab="products">Ürünler & Fiyatlar</button>
+        <button class="alt" data-tab="campaigns">Kampanyalar</button>
       </div>
 
       <div id="tab-orders" class="card">
@@ -60,7 +61,25 @@
           <h3 style="margin:0;">Ürün Varyant Fiyat & Stok</h3>
           <button id="refreshProducts" class="alt">Yenile</button>
         </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <select id="n_cat">
+            <option value="nebu">Nebu esans</option><option value="cihaz">Cihaz</option>
+            <option value="su-bazli">Su bazlı</option><option value="cubuklu">Çubuklu</option><option value="kartus">Kartuş</option>
+          </select>
+          <input id="n_name" placeholder="Ürün adı" />
+          <input id="n_label" placeholder="Boyut (örn. 200 ml)" />
+          <input id="n_price" type="number" min="0" step="0.01" placeholder="Fiyat ₺" />
+          <input id="n_stock" type="number" min="0" placeholder="Stok" />
+          <input id="n_image" placeholder="Görsel adresi (isteğe bağlı)" />
+          <button id="addProduct">Ürün ekle</button>
+          <span id="n_msg" class="muted"></span>
+        </div>
         <div id="productsList">Yükleniyor...</div>
+      </div>
+
+      <div id="tab-campaigns" class="card hidden">
+        <h3 style="margin:0 0 10px;">Kampanyalar</h3>
+        <div id="campaignList">Yükleniyor...</div>
       </div>
     </section>
   </main>
@@ -91,7 +110,7 @@
       document.getElementById('loginBox').classList.toggle('hidden', ok);
       document.getElementById('panelBox').classList.toggle('hidden', !ok);
       document.getElementById('logoutBtn').classList.toggle('hidden', !ok);
-      if (ok) { loadOrders(); loadProducts(); }
+      if (ok) { loadOrders(); loadProducts(); loadCampaigns(); }
     }
 
     document.getElementById('loginBtn').onclick = async () => {
@@ -123,6 +142,7 @@
       btn.onclick = () => {
         document.getElementById('tab-orders').classList.toggle('hidden', btn.dataset.tab !== 'orders');
         document.getElementById('tab-products').classList.toggle('hidden', btn.dataset.tab !== 'products');
+        document.getElementById('tab-campaigns').classList.toggle('hidden', btn.dataset.tab !== 'campaigns');
       };
     });
 
@@ -157,7 +177,13 @@
     async function loadProducts() {
       const box = document.getElementById('productsList');
       try {
-        const rows = await api('/rest/v1/product_variants?select=*,products(code,name,category)&order=created_at.asc');
+        // Supabase tek seferde en fazla 1000 satır döndürür
+        const rows = [];
+        for (let offset = 0; ; offset += 1000) {
+          const page = await api(`/rest/v1/product_variants?select=*,products(code,name,category)&order=created_at.asc,id.asc&limit=1000&offset=${offset}`);
+          rows.push(...page);
+          if (page.length < 1000) break;
+        }
         if (!rows.length) { box.innerHTML = '<p class="muted">Henüz ürün varyantı eklenmedi.</p>'; return; }
         box.innerHTML = `<table><thead><tr><th>Ürün</th><th>Varyant</th><th>Fiyat (₺)</th><th>Stok</th><th></th></tr></thead><tbody>` +
           rows.map(v => `<tr>
@@ -183,6 +209,48 @@
         });
       } catch (e) { box.innerHTML = `<div class="err">${e.message}</div>`; }
     }
+
+    async function loadCampaigns() {
+      const box = document.getElementById('campaignList');
+      try {
+        const rows = await api('/rest/v1/campaigns?select=*&order=title.asc');
+        box.innerHTML = rows.map(c => `<p><b>${esc(c.title)}</b> — ${c.is_active ? 'Aktif' : 'Pasif'}
+          <button class="alt" data-camp="${c.id}" data-active="${c.is_active}">${c.is_active ? 'Pasif yap' : 'Aktif yap'}</button></p>`).join('') || '<p class="muted">Kampanya yok.</p>';
+        box.querySelectorAll('[data-camp]').forEach(btn => {
+          btn.onclick = async () => {
+            try {
+              await api(`/rest/v1/campaigns?id=eq.${btn.dataset.camp}`, { method: 'PATCH', body: { is_active: btn.dataset.active !== 'true' } });
+              loadCampaigns();
+            } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+          };
+        });
+      } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    }
+
+    document.getElementById('addProduct').onclick = async () => {
+      const val = (id) => document.getElementById(id).value.trim();
+      const msg = document.getElementById('n_msg');
+      if (!val('n_name') || !val('n_label') || !val('n_price')) { msg.textContent = 'Ad, boyut ve fiyat zorunlu.'; return; }
+      const prefer = { Prefer: 'return=representation' };
+      let product;
+      try {
+        [product] = await api('/rest/v1/products', { method: 'POST', headers: prefer, body: {
+          code: `${val('n_cat').toUpperCase()}-${Date.now()}`, category: val('n_cat'),
+          name: val('n_name'), image_url: val('n_image') || null
+        } });
+        await api('/rest/v1/product_variants', { method: 'POST', headers: prefer, body: {
+          product_id: product.id, label: val('n_label'),
+          price: Number(val('n_price')), stock: Number(val('n_stock') || 0)
+        } });
+        ['n_name','n_label','n_price','n_stock','n_image'].forEach(id => document.getElementById(id).value = '');
+        msg.textContent = 'Eklendi';
+        loadProducts();
+      } catch (e) {
+        // Varyant eklenemezse yarım kalan ürünü geri al
+        if (product) await api(`/rest/v1/products?id=eq.${product.id}`, { method: 'DELETE' }).catch(() => {});
+        msg.textContent = e.message;
+      }
+    };
 
     document.getElementById('refreshOrders').onclick = loadOrders;
     document.getElementById('refreshProducts').onclick = loadProducts;
