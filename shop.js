@@ -146,10 +146,10 @@ document.addEventListener('submit',async e=>{
     const d=await sb('/auth/v1/token?grant_type=password','POST',{email,password:v.password});
     put('ab_user',{ad:d.user.user_metadata?.ad||email,email,token:d.access_token});page('hesabim');
   }catch(x){alert(x.message)}return}
-  Object.assign(payData,v);if(payStep<3){payStep++;return checkout()}
+  Object.assign(payData,v);if(payStep<2){payStep++;return checkout()}
   const p=payData,u=ls('ab_user',null);
   try{const d=await api('orders','POST',{customer:{name:p.isim+' '+p.soyad,phone:p.tel,email:p.email,city:p.il,district:p.ilce,address:`${p.adres} ${p.daire||''}`.trim(),postal_code:p.posta},c:shopCart});
-    shopCart=[];shopCount();overlay('shopPay',`<h2>Siparişiniz alındı</h2><p>Sipariş no: ${E(d.order_no)}<br>Toplam: ${tl(Number(d.total))}</p>`)}catch(x){alert(x.message)}
+    shopCart=[];payStep=1;shopCount();overlay('shopPay',`<h2>Siparişiniz alındı</h2><p>Sipariş no: ${E(d.order_no)}<br>Toplam: ${tl(Number(d.total))}</p>`)}catch(x){alert(x.message)}
 });
 async function page(k){
   if(k==='hesabim'){const u=ls('ab_user',null);
