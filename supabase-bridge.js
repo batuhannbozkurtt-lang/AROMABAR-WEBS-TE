@@ -1,93 +1,78 @@
-window.AB_SUPABASE = {
-  url: 'https://bsxjllxopskretjyimrr.supabase.co',
-  anonKey: 'sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM'
-};
+/* AROMABAR — Supabase köprüsü. sheet-bridge.js'ten SONRA yüklenir.
+ * Katalog, ürünler, içerik ve sipariş Supabase + Worker'a gider;
+ * diğer /api/ çağrıları (personel, satış, eksikler vb.) eski sistemde kalır. */
+(function () {
+  const SB = 'https://bsxjllxopskretjyimrr.supabase.co';
+  const KEY = 'sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
+  const WORKER = 'https://aromabar-api.batuhann-bozkurtt.workers.dev';
+  const old = window.fetch.bind(window);
+  const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json' } });
+  const get = async (path) => {
+    const r = await old(`${SB}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
+    if (!r.ok) throw new Error('Veriler alınamadı');
+    return r.json();
+  };
+  let cache, at = 0;
+  const products = () => {
+    if (!cache || Date.now() - at > 60000) {
+      at = Date.now();
+      cache = get('products?select=*,product_variants(*)&is_active=eq.true&order=sort_order,id').catch((e) => { cache = null; throw e; });
+    }
+    return cache;
+  };
+  const G = { M: 'Erkek', W: 'Kadın', U: 'Unisex' };
 
-async function sbFetch(path, opts = {}) {
-  const { url, anonKey } = window.AB_SUPABASE;
-  const headers = Object.assign({
-    apikey: anonKey,
-    Authorization: `Bearer ${opts.token || anonKey}`,
-    'Content-Type': 'application/json'
-  }, opts.headers || {});
-
-  const res = await fetch(`${url}/rest/v1/${path}`, {
-    method: opts.method || 'GET',
-    headers,
-    body: opts.body ? JSON.stringify(opts.body) : undefined
-  });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Supabase (${res.status}): ${txt}`);
+  async function content() {
+    const [rows, camps, list, before] = await Promise.all([
+      get('site_settings?select=key,value'), get('campaigns?select=*&is_active=eq.true'), products(),
+      old('/api/content').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), // panele henüz girilmemiş yazılar
+    ]);
+    const s = Object.assign({}, before, Object.fromEntries(rows.map((r) => [r.key, r.value])));
+    if (s.kargo) s.kargo = { limit: String(s.kargo.limit).replace('.', ','), ucret: String(s.kargo.ucret).replace('.', ',') };
+    s.fiyat = {}; s.stok = []; s['stok-urun'] = [];
+    for (const p of list) {
+      if (p.category === 'parfum') {
+        p.product_variants.forEach((v) => { s.fiyat[`${p.code.split(' ').pop()} ${v.label}`] = Number(v.price); });
+        if (!p.in_stock) s.stok.push(`${p.code}|${p.name}`);
+      } else if (!p.in_stock) p.product_variants.forEach((v) => s['stok-urun'].push(v.id));
+    }
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+    s.kampanyalar = camps.filter((c) => (!c.starts_at || c.starts_at <= today) && (!c.ends_at || c.ends_at >= today));
+    return s;
   }
-  return res.status === 204 ? null : res.json();
-}
 
-// Katalog + varyantları birlikte çeker
-window.loadSupabaseCatalog = async function () {
-  const rows = await sbFetch(
-    'products?select=*,product_variants(*)&is_active=eq.true&order=sort_order.asc,code.asc'
-  );
-  return rows;
-};
+  async function order(b) {
+    const list = await products();
+    const items = b.c.map((c) => {
+      const p = c.urun ? list.find((p) => p.product_variants.some((v) => v.id === c.urun)) : list.find((p) => p.code === c.kod);
+      const v = p?.product_variants.find((v) => (c.urun ? v.id === c.urun : v.label === c.ml));
+      if (!v) throw new Error(`${c.ad} artık satışta değil, sepetten çıkarın.`);
+      return { product_id: p.id, variant_id: v.id, code: p.category === 'parfum' ? p.code : '', name: p.name, label: v.label, qty: c.n };
+    });
+    return old(`${WORKER}/create-order`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, customer: b.customer }) });
+  }
 
-// Site ayarlarını (ticker, renkler vb.) çeker
-window.loadSupabaseSettings = async function () {
-  const rows = await sbFetch('site_settings?select=key,value');
-  return Object.fromEntries(rows.map(r => [r.key, r.value]));
-  // Eski /api/... isteklerini yakalayıp Supabase'e yönlendirir
-(function patchApiFetch() {
-  const origFetch = window.fetch.bind(window);
+  window.SHOP_API = '/api/catalog';
   window.fetch = async function (input, init) {
-    const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
-
-    // Sadece kendi sitemizdeki /api/ isteklerini yakala
-    const apiIdx = urlStr.indexOf('/api/');
-    if (apiIdx === -1 || urlStr.includes('supabase.co') || urlStr.includes('workers.dev')) {
-      return origFetch(input, init);
-    }
-
-    const path = urlStr.slice(apiIdx).split('?')[0];
-    const jsonRes = (data, status = 200) =>
-      new Response(JSON.stringify(data), {
-        status,
-        headers: { 'Content-Type': 'application/json; charset=utf-8' }
-      });
-
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = (init?.method || 'GET').toUpperCase();
     try {
-      // 1) Kategori ürünleri
-      if (path === '/api/category-products') {
-        const rows = await sbFetch(
-          'products?select=*,product_variants(*)&is_active=eq.true&order=sort_order.asc,code.asc'
-        );
-        return jsonRes(rows || []);
+      if (method === 'GET' && url === '/api/catalog') {
+        return json((await products()).filter((p) => p.category === 'parfum').map((p) => ({
+          Kod: p.code, Kategori: `${G[p.gender]} - ${p.tier}`, Muadil: p.name, KokuAilesi: p.notes_summary,
+          UstNota: p.top_notes, OrtaNota: p.heart_notes, AltNota: p.base_notes, BenzerKodlar: p.similar_codes,
+        })));
       }
-
-      // 2) Kampanyalar
-      if (path === '/api/campaigns') {
-        const rows = await sbFetch('campaigns?select=*&is_active=eq.true');
-        return jsonRes(rows || []);
+      if (method === 'GET' && url.split('?')[0] === '/api/category-products') {
+        return json((await products()).filter((p) => p.category !== 'parfum').flatMap((p) => p.product_variants.map((v) => ({
+          id: v.id, category: p.category, name: p.name, price: Number(v.price), description: p.description || '', imageUrl: p.image_url || '',
+        }))));
       }
-
-      // 3) Eksik sayısı (panel hatasını susturur)
-      if (path === '/api/shortages/count') {
-        return jsonRes({ count: 0 });
-      }
-
-      // 4) Site ayarları (Hakkımızda, İletişim vb.)
-      if (path === '/api/settings' || path === '/api/site-settings') {
-        const rows = await sbFetch('site_settings?select=key,value');
-        const map = Object.fromEntries((rows || []).map(r => [r.key, r.value]));
-        return jsonRes(map);
-      }
-
-      // Diğer /api/ istekleri için şimdilik boş yanıt dön
-      return jsonRes({ ok: true, data: [] });
-    } catch (err) {
-      console.error('Supabase köprü hatası:', path, err);
-      return jsonRes({ error: err.message }, 500);
+      if (method === 'GET' && url === '/api/content') return json(await content());
+      if (method === 'POST' && url === '/api/orders' && !init.headers?.['x-admin-pin']) return await order(JSON.parse(init.body));
+    } catch (e) {
+      return json({ error: e.message }, 502);
     }
+    return old(input, init);
   };
 })();
-};
