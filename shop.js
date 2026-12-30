@@ -1,3 +1,22 @@
+// Üyelik: Supabase Auth
+const SB='https://bsxjllxopskretjyimrr.supabase.co',SBK='sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
+const SITE_URL=location.origin+location.pathname;
+const sb=async(path,method='GET',body,token)=>{
+  const r=await fetch(SB+path,{method,headers:{apikey:SBK,Authorization:'Bearer '+(token||SBK),'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const t=await r.text(),d=t?JSON.parse(t):null;
+  if(!r.ok){const m={invalid_credentials:'E-posta veya şifre hatalı.',email_not_confirmed:'Önce e-postanıza gelen doğrulama bağlantısına tıklayın.',user_already_exists:'Bu e-posta ile zaten üyelik var.',over_email_send_rate_limit:'Çok fazla e-posta istendi, biraz sonra deneyin.',email_address_not_authorized:'Doğrulama e-postası şu an gönderilemiyor.',weak_password:'Daha güçlü bir şifre seçin.'};throw new Error(m[d?.error_code]||d?.msg||'İşlem başarısız.')}
+  return d;
+};
+// E-postadaki doğrulama / şifre sıfırlama bağlantısından dönüş
+(async()=>{
+  const h=new URLSearchParams(location.hash.slice(1)),token=h.get('access_token'),type=h.get('type');
+  if(!token)return;
+  history.replaceState(null,'',location.pathname);
+  try{
+    if(type==='recovery'){const p=prompt('Yeni şifreniz (en az 8 karakter):');if(!p||p.length<8)return alert('Şifre değiştirilmedi.');await sb('/auth/v1/user','PUT',{password:p},token);alert('Şifreniz değiştirildi. Giriş yapabilirsiniz.')}
+    else alert('E-posta adresiniz doğrulandı. Giriş yapabilirsiniz.');
+  }catch(e){alert(e.message)}
+})();
 /* AromaBar satış katmanı: menü, sayfalar, hesap, sepet, ödeme */
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let shopCart=ls('ab_cart',[]),SITE={},loaded=false,payStep=1,payData={};
@@ -107,7 +126,16 @@ function checkout(){
 document.addEventListener('submit',async e=>{
   const f=e.target;if(f.id!=='abPayForm'&&f.id!=='abLogin')return;e.preventDefault();
   const v=Object.fromEntries(new FormData(f));
-  if(f.id==='abLogin'){try{const d=await api('account/'+(e.submitter.value),'POST',v);put('ab_user',d);page('hesabim')}catch(x){alert(x.message)}return}
+  if(f.id==='abLogin'){try{
+    const email=v.email.trim();
+    if(e.submitter.value==='kayit'){
+      if(!v.ad.trim())throw new Error('Ad soyad yazın.');
+      await sb('/auth/v1/signup?redirect_to='+encodeURIComponent(SITE_URL),'POST',{email,password:v.password,data:{ad:v.ad.trim(),telefon:v.telefon.trim(),izin:v.izin==='1'}});
+      return alert('E-postanıza doğrulama bağlantısı gönderdik.');
+    }
+    const d=await sb('/auth/v1/token?grant_type=password','POST',{email,password:v.password});
+    put('ab_user',{ad:d.user.user_metadata?.ad||email,email,token:d.access_token});page('hesabim');
+  }catch(x){alert(x.message)}return}
   Object.assign(payData,v);if(payStep<3){payStep++;return checkout()}
   const p=payData,u=ls('ab_user',null);
   try{const d=await api('orders','POST',{ad:p.isim+' '+p.soyad,tel:p.tel,adres:`${p.adres} ${p.daire||''} ${p.posta||''} ${p.ilce}/${p.il} · ${p.email}`,od:p.od,kargo:p.kargo,c:shopCart},u?{authorization:'Bearer '+u.token}:{});
@@ -115,9 +143,9 @@ document.addEventListener('submit',async e=>{
 });
 async function page(k){
   if(k==='hesabim'){const u=ls('ab_user',null);
-    if(!u)return overlay('abPage',`<h1>Hesabım</h1><form id="abLogin"><input name="ad" placeholder="Ad soyad (yalnızca yeni üyelik)"><input name="email" type="email" placeholder="E-posta" required><input name="password" type="password" minlength="8" placeholder="Şifre (en az 8 karakter)" required><button class="abBtn" value="giris">Giriş yap</button><button class="abBtn o" value="kayit">Üye ol</button></form><p><a href="#s=kvkk" target="_blank">KVKK Aydınlatma Metni</a></p>`);
+    if(!u)return overlay('abPage',`<h1>Hesabım</h1><form id="abLogin"><input name="ad" placeholder="Ad soyad (yalnızca yeni üyelik)"><input name="telefon" type="tel" placeholder="Telefon (yalnızca yeni üyelik)"><input name="email" type="email" placeholder="E-posta" required><input name="password" type="password" minlength="8" placeholder="Şifre (en az 8 karakter)" required><label style="display:block"><input type="checkbox" name="izin" value="1" style="width:auto"> Kampanyalardan e-posta ve SMS ile haberdar olmak istiyorum (isteğe bağlı)</label><button class="abBtn" value="giris">Giriş yap</button><button class="abBtn o" value="kayit">Üye ol</button></form><p><a href="#s=kvkk" target="_blank">KVKK Aydınlatma Metni</a> · <a href="#" id="abForgot">Şifremi unuttum</a></p>`);
     overlay('abPage',`<h1>Merhaba ${E(u.ad)}</h1><h2>Siparişlerim</h2><div id="abMine">Yükleniyor…</div><button class="abBtn o" data-out="1">Çıkış yap</button>`);
-    try{const r=await api('account/siparis','GET',null,{authorization:'Bearer '+u.token});document.getElementById('abMine').innerHTML=r.map(o=>`<p><b>#${Number(o.id)}</b> ${E(o.Durum)}<br>${E(o.Urunler).replace(/\n/g,'<br>')}</p>`).join('')||'Henüz siparişiniz yok.'}catch(x){put('ab_user',null);page('hesabim')}
+    try{const r=await sb('/rest/v1/orders?select=order_no,order_status,total,items,carrier,tracking_no&email=ilike.'+encodeURIComponent((u.email||'').replace(/[\\%_]/g,'\\$&'))+'&order=created_at.desc','GET',null,u.token);document.getElementById('abMine').innerHTML=r.map(o=>`<p><b>${E(o.order_no)}</b> ${E(o.order_status)} · ${Number(o.total).toFixed(2)} ₺<br>${(o.items||[]).map(i=>E(`${i.qty} × ${i.name} ${i.label}`)).join('<br>')}${o.tracking_no?`<br>${E(o.carrier||'')} takip: ${E(o.tracking_no)}`:''}</p>`).join('')||'Henüz siparişiniz yok.'}catch(x){put('ab_user',null);page('hesabim')}
     return}
   const c=(SITE['sayfa-'+k])||{};
   const body=k==='blog'?((SITE.blog||[]).map(p=>`<article><h2>${E(p.baslik)}</h2>${pic(p.gorsel)}${rich(p.metin)}</article>`).join('')||'<p>Henüz yazı yok.</p>'):rich(c.metin||'Bu sayfanın içeriği henüz eklenmedi.');
@@ -183,3 +211,10 @@ openDetailModal=function(kod){
   try{SITE=await api('content')}catch(e){}
   loaded=true;decorate();priceTags();ticker();if(location.hash.startsWith('#s='))hashRoute();
 })();
+
+document.addEventListener('click',async e=>{
+  if(e.target.id!=='abForgot')return;e.preventDefault();
+  const email=document.querySelector('#abLogin [name=email]').value.trim();
+  if(!email)return alert('Önce e-posta adresinizi yazın.');
+  try{await sb('/auth/v1/recover?redirect_to='+encodeURIComponent(SITE_URL),'POST',{email});alert('Şifre sıfırlama bağlantısı gönderildi.')}catch(x){alert(x.message)}
+});
