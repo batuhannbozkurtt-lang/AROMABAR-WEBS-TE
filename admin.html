@@ -1,260 +1,115 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Aromabar Yönetim Paneli</title>
-  <style>
-    :root { --g:#5B8265; --gold:#DEC565; --dark:#1e3325; --bg:#f6f7f5; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--dark); }
-    header { background:var(--dark); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
-    header h1 { margin:0; font-size:18px; color:var(--gold); letter-spacing:.5px; }
-    main { max-width:1100px; margin:20px auto; padding:0 16px; }
-    .card { background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 6px 20px rgba(0,0,0,.04); }
-    input, select, button { font:inherit; padding:10px 12px; border-radius:10px; border:1px solid #d1d5db; }
-    button { background:var(--g); color:#fff; border-color:var(--g); cursor:pointer; font-weight:600; }
-    button.alt { background:#fff; color:var(--dark); border-color:#d1d5db; }
-    .login { max-width:380px; margin:80px auto; }
-    .login input { width:100%; margin:6px 0 12px; }
-    .tabs { display:flex; gap:8px; margin-bottom:14px; }
-    table { width:100%; border-collapse:collapse; font-size:14px; }
-    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid #eee; vertical-align:top; }
-    .muted { color:#6b7280; font-size:12px; }
-    .hidden { display:none !important; }
-    .ok { color:#15803d; font-size:13px; margin-left:8px; }
-    .err { color:#b91c1c; font-size:13px; margin-top:8px; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>AROMABAR • Admin Panel</h1>
-    <button id="logoutBtn" class="alt hidden">Çıkış</button>
-  </header>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aromabar Panel</title>
+<style>
+body{margin:0 auto;max-width:900px;padding:12px;font:15px system-ui;background:#f6f3e8;color:#213325}
+input,select,textarea,button{font:inherit;padding:9px;border:1px solid #c9a44c;border-radius:8px;background:#fff;max-width:100%}
+button{background:#213325;color:#fff;cursor:pointer}.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.box{background:#fff;border:1px solid #ddd5bd;border-radius:10px;padding:12px;margin:8px 0}
+label{display:block;margin-top:8px;font-weight:600}.wide{width:100%;box-sizing:border-box}img.th{width:56px;height:56px;object-fit:cover}
+#label{display:none}
+@media print{body>*{display:none!important}body>#label{display:block!important;width:95mm;font-size:13px;color:#000}#label svg{max-width:100%}}
+</style></head><body>
+<div id="app"></div><div id="label"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script>
+const U='https://bsxjllxopskretjyimrr.supabase.co',K='sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
+const CAT={parfum:'Parfüm',cubuklu:'Çubuklu',kartus:'Kartuş','su-bazli':'Su bazlı',nebu:'Nebu',cihaz:'Cihaz'};
+const ST=['Yeni','Hazırlanıyor','Kargoda','Teslim Edildi','İptal'],CARGO=['Yurtiçi Kargo','Aras Kargo','MNG Kargo','Sürat Kargo','PTT Kargo'];
+let token=localStorage.getItem('ab_admin_token'),tab='orders',P=[],O=[],f={q:'',cat:'',st:'',oq:''};
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),low=s=>String(s??'').toLocaleLowerCase('tr'),tl=n=>Number(n).toFixed(2)+' ₺';
+const opts=(a,sel)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('');
+async function api(path,method='GET',body,prefer,type){
+  const r=await fetch(U+path,{method,headers:{apikey:K,Authorization:'Bearer '+(token||K),'Content-Type':type||'application/json',...(prefer&&{Prefer:prefer})},body:type?body:body&&JSON.stringify(body)});
+  const t=await r.text();
+  if(!r.ok){if(r.status===401&&token){logout()}throw Error(t)}
+  return t?JSON.parse(t):null;
+}
+async function all(path){const out=[];for(let o=0;;o+=1000){const p=await api(`${path}&limit=1000&offset=${o}`);out.push(...p);if(p.length<1000)return out}}
+function logout(){token=null;localStorage.removeItem('ab_admin_token');login()}
+function login(){$('#app').innerHTML=`<form class="box" id="lf"><h2>Yönetici girişi</h2><input id="em" type="email" placeholder="E-posta" class="wide"><p><input id="pw" type="password" placeholder="Şifre" class="wide"></p><button>Giriş</button></form>`;
+  $('#lf').onsubmit=async e=>{e.preventDefault();token=null;try{token=(await api('/auth/v1/token?grant_type=password','POST',{email:$('#em').value,password:$('#pw').value})).access_token;localStorage.setItem('ab_admin_token',token);load()}catch{alert('Giriş başarısız')}}}
+async function load(){try{[O,P]=await Promise.all([all('/rest/v1/orders?select=*&order=created_at.desc'),all('/rest/v1/products?select=*,product_variants(*)&order=sort_order,id')]);draw()}catch(e){alert(e.message)}}
+function draw(){
+  $('#app').innerHTML=`<div class="row"><button data-tab="orders">Siparişler</button><button data-tab="products">Ürünler</button><button data-tab="bulk">Toplu fiyat</button><button id="reload">Yenile</button><button id="out">Çıkış</button></div><div id="view"></div>`;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw()});$('#reload').onclick=load;$('#out').onclick=logout;
+  ({orders,products,bulk})[tab]();
+}
+function csv(name,rows){const c=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c).join(';')).join('\n')],{type:'text/csv'}));a.download=name;a.click()}
+const items=o=>(o.items||[]).map(i=>`${i.qty} × ${i.code} ${i.name} ${i.label}`);
 
-  <main>
-    <section id="loginBox" class="card login">
-      <h2>Yönetici Girişi</h2>
-      <input id="email" type="email" placeholder="E-posta" />
-      <input id="password" type="password" placeholder="Şifre" />
-      <button id="loginBtn" style="width:100%">Giriş Yap</button>
-      <div id="loginErr" class="err"></div>
-    </section>
+function orders(){
+  $('#view').innerHTML=`<div class="row"><input id="oq" placeholder="İsim, sipariş no, telefon" value="${esc(f.oq)}"><select id="st">${opts([['','Tüm durumlar'],...ST.map(s=>[s,s])],f.st)}</select><button id="ox">Excel indir</button></div><div id="list"></div>`;
+  const show=()=>{
+    $('#list').innerHTML=O.filter(o=>(!f.st||o.order_status===f.st)&&low([o.customer_name,o.order_no,o.phone].join(' ')).includes(low(f.oq))).slice(0,100).map(o=>`<div class="box" data-id="${o.id}">
+    <b>${esc(o.order_no)}</b> · ${esc(o.order_status)} · ${tl(o.total)} · Ödeme: ${esc(o.payment_status)}<br>${new Date(o.created_at).toLocaleString('tr-TR')}
+    <details><summary>${esc(o.customer_name)} — detay</summary><p>${esc(o.phone)} · ${esc(o.email)}<br>${esc(o.address)}, ${esc(o.district)}/${esc(o.city)} ${esc(o.postal_code)}</p><p>${items(o).map(esc).join('<br>')}</p><p>Ara toplam ${tl(o.subtotal)} · İndirim ${tl(o.discount_amount)} · Kargo ${tl(o.shipping_fee)}</p></details>
+    <div class="row"><select class="car">${opts([['','Kargo seç'],...CARGO.map(c=>[c,c])],o.carrier||'')}</select><input class="trk" placeholder="Takip no" value="${esc(o.tracking_no)}"></div>
+    <div class="row"><button data-s="Hazırlanıyor">Onayla</button><button data-s="Kargoda">Kargoya verildi</button><button data-s="Teslim Edildi">Teslim edildi</button><button data-s="İptal">İptal et</button><button data-a="print">Etiket yazdır</button><button data-a="wa">WhatsApp bildir</button><button data-a="mail">E-posta</button></div></div>`).join('')||'<p>Sipariş yok.</p>';
+  };
+  show();$('#oq').oninput=e=>{f.oq=e.target.value;show()};$('#st').onchange=e=>{f.st=e.target.value;show()};
+  $('#ox').onclick=()=>csv('siparisler.csv',[['No','Tarih','Müşteri','Telefon','Adres','İl','İlçe','Ürünler','Toplam','Ödeme','Durum','Kargo','Takip'],...O.map(o=>[o.order_no,o.created_at,o.customer_name,o.phone,o.address,o.city,o.district,items(o).join(', '),o.total,o.payment_status,o.order_status,o.carrier,o.tracking_no])]);
+  $('#list').onclick=async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    const box=b.closest('[data-id]'),o=O.find(x=>String(x.id)===box.dataset.id),car=box.querySelector('.car').value,trk=box.querySelector('.trk').value.trim();
+    const msg=`Merhaba ${o.customer_name}, ${o.order_no} numaralı siparişiniz: ${({Yeni:'alındı',Hazırlanıyor:'onaylandı, hazırlanıyor',Kargoda:'kargoya verildi','Teslim Edildi':'teslim edildi',İptal:'iptal edildi'})[o.order_status]}.${o.order_status==='Kargoda'&&o.tracking_no?` ${o.carrier||''} takip no: ${o.tracking_no}`:''} AROMABAR`;
+    if(b.dataset.a==='wa')return window.open(`https://wa.me/${'90'+o.phone.replace(/\D/g,'').slice(-10)}?text=${encodeURIComponent(msg)}`);
+    if(b.dataset.a==='mail')return location.href=`mailto:${encodeURIComponent(o.email)}?subject=${encodeURIComponent('Siparişiniz '+o.order_no)}&body=${encodeURIComponent(msg)}`;
+    if(b.dataset.a==='print'){$('#label').innerHTML=`<h2>${esc(car||'KARGO')}</h2><p><b>ALICI</b><br><b>${esc(o.customer_name)}</b><br>${esc(o.phone)}<br>${esc(o.address)}<br>${esc(o.district)} / ${esc(o.city)} ${esc(o.postal_code)}</p><p><b>GÖNDEREN:</b> AROMABAR</p><p>Sipariş: ${esc(o.order_no)}</p><svg id="bc"></svg>`;
+      try{JsBarcode('#bc',trk||o.order_no,{height:60,width:1.6})}catch{return alert('Barkod oluşturulamadı; takip numarasını kontrol edin.')}return print()}
+    const s=b.dataset.s;if(s==='Kargoda'&&!car)return alert('Önce kargo firmasını seçin.');if(s==='İptal'&&!confirm('Sipariş iptal edilsin mi?'))return;
+    try{const d={order_status:s,carrier:car||null,tracking_no:trk||null};await api('/rest/v1/orders?id=eq.'+o.id,'PATCH',d);Object.assign(o,d);show()}catch(x){alert(x.message)}
+  };
+}
 
-    <section id="panelBox" class="hidden">
-      <div class="tabs">
-        <button class="alt" data-tab="orders">Siparişler</button>
-        <button class="alt" data-tab="products">Ürünler & Fiyatlar</button>
-        <button class="alt" data-tab="campaigns">Kampanyalar</button>
-      </div>
+function products(){
+  $('#view').innerHTML=`<div class="row"><input id="q" placeholder="Kod veya ad ara" value="${esc(f.q)}"><select id="cat">${opts([['','Tüm kategoriler'],...Object.entries(CAT)],f.cat)}</select><button id="new">+ Yeni ürün</button><button id="px">Excel indir</button></div><div id="form"></div><div id="list"></div>`;
+  const show=()=>{const r=P.filter(p=>(!f.cat||p.category===f.cat)&&low(p.code+' '+p.name).includes(low(f.q)));
+    $('#list').innerHTML=`<p>${r.length} ürün${r.length>50?' (ilk 50 gösteriliyor)':''}</p>`+r.slice(0,50).map(p=>`<div class="box row">${p.image_url?`<img class="th" src="${esc(p.image_url)}" alt="">`:''}<span style="flex:1"><b>${esc(p.code)}</b> ${esc(p.name)}<br>${esc(CAT[p.category])} · ${p.is_active?'Aktif':'Pasif'} · ${p.in_stock?'Stokta':'Tükendi'}</span><button data-e="${p.id}">Düzenle</button><button data-t="${p.id}">${p.is_active?'Pasife al':'Aktif yap'}</button></div>`).join('')};
+  show();$('#q').oninput=e=>{f.q=e.target.value;show()};$('#cat').onchange=e=>{f.cat=e.target.value;show()};$('#new').onclick=()=>form({category:f.cat||'parfum',is_active:true,in_stock:true});
+  $('#px').onclick=()=>csv('urunler.csv',[['Kod','Ad','Kategori','Boyut','Fiyat','Aktif','Stokta'],...P.flatMap(p=>p.product_variants.map(v=>[p.code,p.name,CAT[p.category],v.label,v.price,p.is_active,p.in_stock]))]);
+  $('#list').onclick=async e=>{const d=e.target.dataset;if(d.e)form(P.find(p=>p.id===d.e));if(d.t){const p=P.find(p=>p.id===d.t);try{await api('/rest/v1/products?id=eq.'+p.id,'PATCH',{is_active:!p.is_active});p.is_active=!p.is_active;show()}catch(x){alert(x.message)}}};
+}
+const TXT=[['notes_summary','Koku ailesi'],['top_notes','Üst nota'],['heart_notes','Orta nota'],['base_notes','Alt nota'],['similar_codes','Benzer kodlar']];
+function form(p){
+  const inp=(k,t)=>`<label>${t}</label><input class="wide" id="x_${k}" value="${esc(p[k])}">`;
+  const row=v=>`<div class="row vr" data-v="${v.id||''}"><input class="vl" placeholder="Boyut" value="${esc(v.label)}"><input class="vp" type="number" min="0" step="0.01" placeholder="Fiyat ₺" value="${esc(v.price)}"></div>`;
+  const vs=p.product_variants?.length?[...p.product_variants].sort((a,b)=>parseFloat(a.label)-parseFloat(b.label)):p.category==='parfum'?[10,30,50,100].map(n=>({label:n+' ml'})):[{label:'Adet'}];
+  $('#form').innerHTML=`<div class="box"><label>Kategori</label><select id="x_category">${opts(Object.entries(CAT),p.category)}</select>${inp('code','Kod (parfüm: M90 LUX)')}${inp('name','Ad / muadil adı')}
+  <div id="perf"><label>Cinsiyet</label><select id="x_gender">${opts([['M','Erkek'],['W','Kadın'],['U','Unisex']],p.gender)}</select><label>Seri</label><select id="x_tier">${opts([['Classic','Classic'],['Lux','Lux'],['Delux','Delux']],p.tier)}</select>${TXT.map(a=>inp(...a)).join('')}</div>
+  <label>Boyut ve fiyat (boş fiyat = o boyut silinir)</label><div id="vars">${vs.map(row).join('')}</div><button id="addv">+ Boyut</button>
+  <label>Açıklama</label><textarea class="wide" id="x_description" rows="4">${esc(p.description)}</textarea><label>Fotoğraf yükle</label><input type="file" id="file" accept="image/*">${inp('image_url','veya görsel bağlantısı')}
+  <label><input type="checkbox" id="stk" ${p.in_stock?'checked':''}> Stokta var</label><div class="row"><button id="save">Kaydet</button><button id="close">Kapat</button></div></div>`;
+  const perf=()=>$('#perf').hidden=$('#x_category').value!=='parfum';perf();$('#x_category').onchange=perf;scrollTo(0,0);
+  $('#addv').onclick=()=>$('#vars').insertAdjacentHTML('beforeend',row({}));$('#close').onclick=()=>$('#form').innerHTML='';
+  $('#save').onclick=async e=>{
+    const val=k=>$('#x_'+k).value.trim()||null,d={category:val('category'),code:val('code')||`${val('category').toUpperCase()}-${Date.now()}`,name:val('name'),description:val('description'),image_url:val('image_url'),in_stock:$('#stk').checked};
+    const perfume=d.category==='parfum';d.gender=perfume?val('gender'):null;d.tier=perfume?val('tier'):null;TXT.forEach(([k])=>d[k]=perfume?val(k):null);
+    const rows=[...document.querySelectorAll('.vr')].map(r=>({id:r.dataset.v,label:r.querySelector('.vl').value.trim(),price:r.querySelector('.vp').value}));
+    const keep=rows.filter(r=>r.label&&r.price!=='');if(!d.name||!keep.length)return alert('Ad ve en az bir fiyat gerekli.');
+    e.target.disabled=true;
+    try{
+      const file=$('#file').files[0];
+      if(file){const im=await createImageBitmap(file),c=document.createElement('canvas'),k=Math.min(1,900/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+        const n=Date.now()+'.jpg',blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));await api('/storage/v1/object/urunler/'+n,'POST',blob,null,'image/jpeg');d.image_url=`${U}/storage/v1/object/public/urunler/${n}`}
+      const [saved]=await api('/rest/v1/products'+(p.id?'?id=eq.'+p.id:''),p.id?'PATCH':'POST',d,'return=representation');p.id=saved.id;
+      for(const r of rows)if(r.id&&!keep.some(k=>k.id===r.id))await api('/rest/v1/product_variants?id=eq.'+r.id,'DELETE');
+      for(const r of keep){const v={product_id:p.id,label:r.label,price:Number(r.price)};await api('/rest/v1/product_variants'+(r.id?'?id=eq.'+r.id:''),r.id?'PATCH':'POST',v)}
+      await load();
+    }catch(x){alert(x.message);e.target.disabled=false}
+  };
+}
 
-      <div id="tab-orders" class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">Siparişler</h3>
-          <button id="refreshOrders" class="alt">Yenile</button>
-        </div>
-        <div id="ordersList">Yükleniyor...</div>
-      </div>
-
-      <div id="tab-products" class="card hidden">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">Ürün Varyant Fiyat & Stok</h3>
-          <button id="refreshProducts" class="alt">Yenile</button>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <select id="n_cat">
-            <option value="nebu">Nebu esans</option><option value="cihaz">Cihaz</option>
-            <option value="su-bazli">Su bazlı</option><option value="cubuklu">Çubuklu</option><option value="kartus">Kartuş</option>
-          </select>
-          <input id="n_name" placeholder="Ürün adı" />
-          <input id="n_label" placeholder="Boyut (örn. 200 ml)" />
-          <input id="n_price" type="number" min="0" step="0.01" placeholder="Fiyat ₺" />
-          <input id="n_stock" type="number" min="0" placeholder="Stok" />
-          <input id="n_image" placeholder="Görsel adresi (isteğe bağlı)" />
-          <button id="addProduct">Ürün ekle</button>
-          <span id="n_msg" class="muted"></span>
-        </div>
-        <div id="productsList">Yükleniyor...</div>
-      </div>
-
-      <div id="tab-campaigns" class="card hidden">
-        <h3 style="margin:0 0 10px;">Kampanyalar</h3>
-        <div id="campaignList">Yükleniyor...</div>
-      </div>
-    </section>
-  </main>
-
-  <script>
-    const SB_URL = 'https://bsxjllxopskretjyimrr.supabase.co';
-    const SB_ANON = 'sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
-    let token = localStorage.getItem('ab_admin_token') || '';
-
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-    async function api(path, opts = {}) {
-      const res = await fetch(`${SB_URL}${path}`, {
-        method: opts.method || 'GET',
-        headers: {
-          apikey: SB_ANON,
-          Authorization: `Bearer ${token || SB_ANON}`,
-          'Content-Type': 'application/json',
-          ...(opts.headers || {})
-        },
-        body: opts.body ? JSON.stringify(opts.body) : undefined
-      });
-      if (!res.ok) throw new Error(await res.text());
-      return res.status === 204 ? null : res.json();
-    }
-
-    function showPanel(ok) {
-      document.getElementById('loginBox').classList.toggle('hidden', ok);
-      document.getElementById('panelBox').classList.toggle('hidden', !ok);
-      document.getElementById('logoutBtn').classList.toggle('hidden', !ok);
-      if (ok) { loadOrders(); loadProducts(); loadCampaigns(); }
-    }
-
-    document.getElementById('loginBtn').onclick = async () => {
-      const email = document.getElementById('email').value.trim();
-      const password = document.getElementById('password').value;
-      const errEl = document.getElementById('loginErr');
-      errEl.textContent = '';
-      try {
-        const res = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
-          method: 'POST',
-          headers: { apikey: SB_ANON, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error_description || data.msg || 'Giriş başarısız');
-        token = data.access_token;
-        localStorage.setItem('ab_admin_token', token);
-        showPanel(true);
-      } catch (e) { errEl.textContent = e.message; }
-    };
-
-    document.getElementById('logoutBtn').onclick = () => {
-      token = '';
-      localStorage.removeItem('ab_admin_token');
-      showPanel(false);
-    };
-
-    document.querySelectorAll('[data-tab]').forEach(btn => {
-      btn.onclick = () => {
-        document.getElementById('tab-orders').classList.toggle('hidden', btn.dataset.tab !== 'orders');
-        document.getElementById('tab-products').classList.toggle('hidden', btn.dataset.tab !== 'products');
-        document.getElementById('tab-campaigns').classList.toggle('hidden', btn.dataset.tab !== 'campaigns');
-      };
-    });
-
-    async function loadOrders() {
-      const box = document.getElementById('ordersList');
-      try {
-        const rows = await api('/rest/v1/orders?select=*&order=created_at.desc');
-        if (!rows.length) { box.innerHTML = '<p class="muted">Henüz sipariş yok.</p>'; return; }
-        box.innerHTML = `<table><thead><tr><th>No</th><th>Müşteri</th><th>Tutar</th><th>Ödeme</th><th>Durum</th></tr></thead><tbody>` +
-          rows.map(o => `<tr>
-            <td><b>#${esc(o.order_no)}</b><div class="muted">${new Date(o.created_at).toLocaleString('tr-TR')}</div></td>
-            <td>${esc(o.customer_name)}<div class="muted">${esc(o.phone)} • ${esc(o.district)}/${esc(o.city)}</div><div class="muted">${esc(o.address)}</div></td>
-            <td><b>${Number(o.total).toFixed(2)} ₺</b></td>
-            <td>${esc(o.payment_status)}</td>
-            <td>
-              <select data-order-id="${o.id}">
-                ${['Yeni','Hazırlanıyor','Kargoda','Teslim Edildi','İptal'].map(s => `<option ${o.order_status===s?'selected':''}>${s}</option>`).join('')}
-              </select>
-            </td>
-          </tr>`).join('') + `</tbody></table>`;
-        box.querySelectorAll('[data-order-id]').forEach(sel => {
-          sel.onchange = async () => {
-            await api(`/rest/v1/orders?id=eq.${sel.dataset.orderId}`, {
-              method: 'PATCH',
-              body: { order_status: sel.value }
-            });
-          };
-        });
-      } catch (e) { box.innerHTML = `<div class="err">${e.message}</div>`; }
-    }
-
-    async function loadProducts() {
-      const box = document.getElementById('productsList');
-      try {
-        // Supabase tek seferde en fazla 1000 satır döndürür
-        const rows = [];
-        for (let offset = 0; ; offset += 1000) {
-          const page = await api(`/rest/v1/product_variants?select=*,products(code,name,category)&order=created_at.asc,id.asc&limit=1000&offset=${offset}`);
-          rows.push(...page);
-          if (page.length < 1000) break;
-        }
-        if (!rows.length) { box.innerHTML = '<p class="muted">Henüz ürün varyantı eklenmedi.</p>'; return; }
-        box.innerHTML = `<table><thead><tr><th>Ürün</th><th>Varyant</th><th>Fiyat (₺)</th><th>Stok</th><th></th></tr></thead><tbody>` +
-          rows.map(v => `<tr>
-            <td><b>${esc(v.products?.code)}</b> ${esc(v.products?.name)}<div class="muted">${esc(v.products?.category)}</div></td>
-            <td>${esc(v.label)}</td>
-            <td><input type="number" step="0.01" id="p_${v.id}" value="${v.price}" style="width:100px" /></td>
-            <td><input type="number" id="s_${v.id}" value="${v.stock}" style="width:80px" /></td>
-            <td><button data-save-var="${v.id}">Kaydet</button><span id="m_${v.id}" class="ok"></span></td>
-          </tr>`).join('') + `</tbody></table>`;
-        box.querySelectorAll('[data-save-var]').forEach(btn => {
-          btn.onclick = async () => {
-            const id = btn.dataset.saveVar;
-            await api(`/rest/v1/product_variants?id=eq.${id}`, {
-              method: 'PATCH',
-              body: {
-                price: Number(document.getElementById(`p_${id}`).value),
-                stock: Number(document.getElementById(`s_${id}`).value)
-              }
-            });
-            document.getElementById(`m_${id}`).textContent = 'Kaydedildi';
-            setTimeout(() => document.getElementById(`m_${id}`).textContent = '', 2000);
-          };
-        });
-      } catch (e) { box.innerHTML = `<div class="err">${e.message}</div>`; }
-    }
-
-    async function loadCampaigns() {
-      const box = document.getElementById('campaignList');
-      try {
-        const rows = await api('/rest/v1/campaigns?select=*&order=title.asc');
-        box.innerHTML = rows.map(c => `<p><b>${esc(c.title)}</b> — ${c.is_active ? 'Aktif' : 'Pasif'}
-          <button class="alt" data-camp="${c.id}" data-active="${c.is_active}">${c.is_active ? 'Pasif yap' : 'Aktif yap'}</button></p>`).join('') || '<p class="muted">Kampanya yok.</p>';
-        box.querySelectorAll('[data-camp]').forEach(btn => {
-          btn.onclick = async () => {
-            try {
-              await api(`/rest/v1/campaigns?id=eq.${btn.dataset.camp}`, { method: 'PATCH', body: { is_active: btn.dataset.active !== 'true' } });
-              loadCampaigns();
-            } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
-          };
-        });
-      } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
-    }
-
-    document.getElementById('addProduct').onclick = async () => {
-      const val = (id) => document.getElementById(id).value.trim();
-      const msg = document.getElementById('n_msg');
-      if (!val('n_name') || !val('n_label') || !val('n_price')) { msg.textContent = 'Ad, boyut ve fiyat zorunlu.'; return; }
-      const prefer = { Prefer: 'return=representation' };
-      let product;
-      try {
-        [product] = await api('/rest/v1/products', { method: 'POST', headers: prefer, body: {
-          code: `${val('n_cat').toUpperCase()}-${Date.now()}`, category: val('n_cat'),
-          name: val('n_name'), image_url: val('n_image') || null
-        } });
-        await api('/rest/v1/product_variants', { method: 'POST', headers: prefer, body: {
-          product_id: product.id, label: val('n_label'),
-          price: Number(val('n_price')), stock: Number(val('n_stock') || 0)
-        } });
-        ['n_name','n_label','n_price','n_stock','n_image'].forEach(id => document.getElementById(id).value = '');
-        msg.textContent = 'Eklendi';
-        loadProducts();
-      } catch (e) {
-        // Varyant eklenemezse yarım kalan ürünü geri al
-        if (product) await api(`/rest/v1/products?id=eq.${product.id}`, { method: 'DELETE' }).catch(() => {});
-        msg.textContent = e.message;
-      }
-    };
-
-    document.getElementById('refreshOrders').onclick = loadOrders;
-    document.getElementById('refreshProducts').onclick = loadProducts;
-    if (token) showPanel(true);
-  </script>
-</body>
-</html>
+function bulk(){
+  const labels=[...new Set(P.flatMap(p=>p.product_variants.map(v=>v.label)))];
+  $('#view').innerHTML=`<div class="box row"><select id="bc_">${opts(Object.entries(CAT),'parfum')}</select><select id="bt">${opts([['','Tüm seriler'],['Classic','Classic'],['Lux','Lux'],['Delux','Delux']])}</select><select id="bl">${opts([['','Tüm boyutlar'],...labels.map(l=>[l,l])])}</select><select id="bm">${opts([['set','Yeni fiyat'],['add','TL artır'],['pct','% artır']])}</select><input id="bn" type="number" step="0.01" placeholder="Değer"><button id="go">Uygula</button></div><p>İndirim için eksi değer yazın.</p>`;
+  $('#go').onclick=async()=>{
+    const c=$('#bc_').value,t=$('#bt').value,l=$('#bl').value,m=$('#bm').value,n=Number($('#bn').value);
+    if($('#bn').value==='')return alert('Değer girin.');
+    const groups=new Map();let count=0;
+    for(const p of P)if(p.category===c&&(!t||p.tier===t))for(const v of p.product_variants)if(!l||v.label===l){const np=Math.round((m==='set'?n:m==='add'?+v.price+n:v.price*(1+n/100))*100)/100;if(np<0)return alert('Fiyat eksiye düşüyor.');groups.set(np,[...(groups.get(np)||[]),v.id]);count++}
+    if(!count||!confirm(`${count} fiyat değişecek. Onaylıyor musunuz?`))return;
+    try{for(const [price,ids] of groups)for(let i=0;i<ids.length;i+=100)await api(`/rest/v1/product_variants?id=in.(${ids.slice(i,i+100)})`,'PATCH',{price});alert('Güncellendi')}catch(x){alert(x.message+' (Bir kısmı güncellenmiş olabilir.)')}
+    load();
+  };
+}
+token?load():login();
+</script></body></html>
