@@ -1,4 +1,5 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Aromabar Panel</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css">
 <style>
 body{margin:0 auto;max-width:900px;padding:12px;font:15px system-ui;background:#f6f3e8;color:#213325}
 input,select,textarea,button{font:inherit;padding:9px;border:1px solid #c9a44c;border-radius:8px;background:#fff;max-width:100%}
@@ -10,11 +11,12 @@ label{display:block;margin-top:8px;font-weight:600}.wide{width:100%;box-sizing:b
 </style></head><body>
 <div id="app"></div><div id="label"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
 <script>
 const U='https://bsxjllxopskretjyimrr.supabase.co',K='sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
 const CAT={parfum:'Parfüm',cubuklu:'Çubuklu',kartus:'Kartuş','su-bazli':'Su bazlı',nebu:'Nebu',cihaz:'Cihaz'};
 const ST=['Yeni','Hazırlanıyor','Kargoda','Teslim Edildi','İptal'],CARGO=['Yurtiçi Kargo','Aras Kargo','MNG Kargo','Sürat Kargo','PTT Kargo'];
-let token=localStorage.getItem('ab_admin_token'),tab='orders',P=[],O=[],f={q:'',cat:'',st:'',oq:''};
+let token=localStorage.getItem('ab_admin_token'),tab='orders',P=[],O=[],S={},C=[],f={q:'',cat:'',st:'',oq:''};
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),low=s=>String(s??'').toLocaleLowerCase('tr'),tl=n=>Number(n).toFixed(2)+' ₺';
 const opts=(a,sel)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('');
 async function api(path,method='GET',body,prefer,type){
@@ -27,11 +29,11 @@ async function all(path){const out=[];for(let o=0;;o+=1000){const p=await api(`$
 function logout(){token=null;localStorage.removeItem('ab_admin_token');login()}
 function login(){$('#app').innerHTML=`<form class="box" id="lf"><h2>Yönetici girişi</h2><input id="em" type="email" placeholder="E-posta" class="wide"><p><input id="pw" type="password" placeholder="Şifre" class="wide"></p><button>Giriş</button></form>`;
   $('#lf').onsubmit=async e=>{e.preventDefault();token=null;try{token=(await api('/auth/v1/token?grant_type=password','POST',{email:$('#em').value,password:$('#pw').value})).access_token;localStorage.setItem('ab_admin_token',token);load()}catch{alert('Giriş başarısız')}}}
-async function load(){try{[O,P]=await Promise.all([all('/rest/v1/orders?select=*&order=created_at.desc'),all('/rest/v1/products?select=*,product_variants(*)&order=sort_order,id')]);draw()}catch(e){alert(e.message)}}
+async function load(){try{let s;[O,P,s,C]=await Promise.all([all('/rest/v1/orders?select=*&order=created_at.desc'),all('/rest/v1/products?select=*,product_variants(*)&order=sort_order,id'),api('/rest/v1/site_settings?select=key,value'),api('/rest/v1/campaigns?select=*&order=title')]);S=Object.fromEntries(s.map(r=>[r.key,r.value]));draw()}catch(e){alert(e.message)}}
 function draw(){
-  $('#app').innerHTML=`<div class="row"><button data-tab="orders">Siparişler</button><button data-tab="products">Ürünler</button><button data-tab="bulk">Toplu fiyat</button><button id="reload">Yenile</button><button id="out">Çıkış</button></div><div id="view"></div>`;
-  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw()});$('#reload').onclick=load;$('#out').onclick=logout;
-  ({orders,products,bulk})[tab]();
+  $('#app').innerHTML=`<div class="row"><button data-tab="orders">Siparişler</button><button data-tab="products">Ürünler</button><button data-tab="bulk">Toplu fiyat</button><button data-tab="content">İçerik</button><button data-tab="camps">Kampanyalar</button><button id="reload">Yenile</button><button id="out">Çıkış</button></div><div id="view"></div>`;
+  $('#view').onclick=null;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw()});$('#reload').onclick=load;$('#out').onclick=logout;
+  ({orders,products,bulk,content,camps})[tab]();
 }
 function csv(name,rows){const c=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c).join(';')).join('\n')],{type:'text/csv'}));a.download=name;a.click()}
 const items=o=>(o.items||[]).map(i=>`${i.qty} × ${i.code} ${i.name} ${i.label}`);
@@ -110,6 +112,61 @@ function bulk(){
     try{for(const [price,ids] of groups)for(let i=0;i<ids.length;i+=100)await api(`/rest/v1/product_variants?id=in.(${ids.slice(i,i+100)})`,'PATCH',{price});alert('Güncellendi')}catch(x){alert(x.message+' (Bir kısmı güncellenmiş olabilir.)')}
     load();
   };
+}
+
+async function upload(file){
+  const im=await createImageBitmap(file),c=document.createElement('canvas'),k=Math.min(1,1600/im.width);c.width=im.width*k;c.height=im.height*k;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+  const n=Date.now()+'.jpg',blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));await api('/storage/v1/object/urunler/'+n,'POST',blob,null,'image/jpeg');return `${U}/storage/v1/object/public/urunler/${n}`;
+}
+const SEC={anasayfa:'Ana sayfa yazıları',banner:'Üst banner',kartlar:'Kategori kartları',duyuru:'Kayan duyuru',genel:'Slogan ve sosyal bağlantılar',kargo:'Kargo ücreti',blog:'Blog','sayfa-hakkimizda':'Hakkımızda','sayfa-iletisim':'İletişim','sayfa-iade':'İade ve Değişim','sayfa-mesafeli':'Mesafeli Satış','sayfa-kvkk':'KVKK','sayfa-gizlilik':'Gizlilik ve Çerez'};
+const FIELDS={anasayfa:{ust:'Üst küçük yazı',baslik:'Başlık',alt:'Sağdaki açıklama',alt_slogan:'Alt kısım sloganı'},banner:{baslik:'Başlık',metin:'Yazı',gorsel:'Görsel',link:'Tıklanınca gidilecek adres'},duyuru:{metin:'Kayan yazı (boşsa gizlenir)'},genel:{slogan:'Slogan',instagram:'Instagram',whatsapp:'WhatsApp',shopier:'Shopier'},kargo:{limit:'Ücretsiz kargo sınırı (TL)',ucret:'Sınırın altında kargo ücreti (TL)'}};
+let sec='anasayfa',bi=0;
+const field=(o,k,t,i='')=>`<label>${t}</label><input class="wide" data-f="${k}" data-i="${i}" value="${esc(o[k])}">`+(k==='gorsel'?`<input type="file" accept="image/*" data-up="${i}">${o[k]?`<br><img class="th" src="${esc(o[k])}" alt="">`:''}`:'');
+function content(){
+  const rich=sec==='blog'||sec.startsWith('sayfa-');
+  let v=structuredClone(S[sec]||(sec==='kartlar'||sec==='blog'?[]:{})),h='',post=v;
+  if(sec==='kartlar')h=['Parfümler','Çubuklu','Su bazlı','Kartuş','Nebu','Cihaz'].map((n,i)=>`<h3>${n}</h3>`+field(v[i]||{},'baslik','Başlık',i)+field(v[i]||{},'alt','Alt yazı',i)+field(v[i]||{},'gorsel','Görsel',i)).join('');
+  else if(sec==='blog'){bi=Math.min(bi,v.length);post=v[bi]||{};h=`<select id="bi">${opts([...v.map((p,i)=>[String(i),p.baslik]),[String(v.length),'+ Yeni yazı']],String(bi))}</select>`}
+  if(rich)h+=field(post,'baslik','Başlık')+field(post,'gorsel','Görsel')+'<label>Metin</label><div id="ed"></div>';
+  else if(sec!=='kartlar')h=Object.entries(FIELDS[sec]).map(([k,t])=>field(v,k,t)).join('');
+  $('#view').innerHTML=`<select id="sec">${opts(Object.entries(SEC),sec)}</select><div class="box">${h}<div class="row"><button id="sv">Kaydet</button>${rich?'<button id="pv">Önizle</button>':''}${sec==='blog'&&v[bi]?'<button id="del">Yazıyı sil</button>':''}</div><div id="prev"></div></div>`;
+  let q;
+  if(rich){q=new Quill('#ed',{theme:'snow',modules:{toolbar:[[{header:[1,2,3,false]}],[{font:[]},{size:['small',false,'large','huge']}],['bold','italic','underline'],[{color:[]},{background:[]}],[{list:'ordered'},{list:'bullet'},{align:[]}],['link','clean']]}});if(post.html)q.clipboard.dangerouslyPasteHTML(post.html)}
+  $('#sec').onchange=e=>{sec=e.target.value;bi=0;content()};
+  if($('#bi'))$('#bi').onchange=e=>{bi=+e.target.value;content()};
+  document.querySelectorAll('[data-up]').forEach(el=>el.onchange=async()=>{if(!el.files[0])return;$('#sv').disabled=true;try{document.querySelector(`[data-f="gorsel"][data-i="${el.dataset.up}"]`).value=await upload(el.files[0]);alert('Yüklendi. Kaydet’e basın.')}catch(x){alert(x.message)}$('#sv').disabled=false});
+  if($('#pv'))$('#pv').onclick=()=>{const g=$('[data-f="gorsel"]').value;$('#prev').innerHTML=`<div class="box ql-snow"><h1>${esc($('[data-f="baslik"]').value)}</h1>${g?`<img class="wide" src="${esc(g)}" alt="">`:''}<div class="ql-editor">${q.root.innerHTML}</div></div>`};
+  const save=async value=>{try{await api('/rest/v1/site_settings?on_conflict=key','POST',{key:sec,value},'resolution=merge-duplicates');S[sec]=value;content();alert('Kaydedildi')}catch(x){alert(x.message)}};
+  $('#sv').onclick=()=>{const o={};document.querySelectorAll('[data-f]').forEach(el=>{const t=el.dataset.i===''?o:(o[el.dataset.i]??={});t[el.dataset.f]=el.value.trim()});
+    if(sec==='kartlar')return save(Object.values(o));
+    if(rich)o.html=q.root.innerHTML;
+    if(sec==='blog'){if(!o.baslik)return alert('Başlık gerekli.');v[bi]={tarih:new Date().toISOString(),...v[bi],...o};return save(v)}
+    save(o)};
+  if($('#del'))$('#del').onclick=()=>{if(confirm('Yazı silinsin mi?')){v.splice(bi,1);bi=0;save(v)}};
+}
+const TYPES={nth:'X. ürüne % indirim',xy:'X al Y öde',cart_percent:'Sepette % indirim',cart_fixed:'Sepette TL indirim',free_shipping:'Ücretsiz kargo'};
+const NEED={nth:['x','discount_percent','categories'],xy:['x','y','categories'],cart_percent:['discount_percent','min_total'],cart_fixed:['amount','min_total'],free_shipping:['min_total']};
+const NUM={x:'X (kaçıncı / kaç al)',y:'Y (kaç öde)',discount_percent:'İndirim %',amount:'İndirim TL',min_total:'En az sepet tutarı (TL)'};
+function camps(){
+  $('#view').innerHTML=`<button id="nc">+ Kampanya ekle</button><div id="cf"></div>`+C.map(c=>`<div class="box row"><span style="flex:1"><b>${esc(c.title)}</b><br>${esc(TYPES[c.type]||c.type)} · ${c.is_active?'Aktif':'Pasif'} ${c.starts_at||''}${c.ends_at?' – '+c.ends_at:''}</span><button data-e="${c.id}">Düzenle</button><button data-t="${c.id}">${c.is_active?'Pasif yap':'Aktif yap'}</button><button data-d="${c.id}">Sil</button></div>`).join('');
+  const run=async(...a)=>{try{await api(...a);await load()}catch(x){alert(x.message)}};
+  const edit=c=>{
+    $('#cf').innerHTML=`<div class="box"><label>Kampanya adı</label><input class="wide" id="ct" value="${esc(c.title)}"><label>Tip</label><select id="cy">${opts(Object.entries(TYPES),c.type)}</select>
+    ${Object.entries(NUM).map(([k,t])=>`<div data-n="${k}"><label>${t}</label><input type="number" min="0" id="c_${k}" value="${esc(c[k])}"></div>`).join('')}
+    <div data-n="categories"><label>Geçerli kategoriler</label>${Object.entries(CAT).map(([k,t])=>`<span><input type="checkbox" class="cc" value="${k}" ${c.categories?.includes(k)?'checked':''}> ${t} </span>`).join('')}</div>
+    <label>Başlangıç / bitiş (isteğe bağlı)</label><input type="date" id="cs" value="${esc(c.starts_at)}"> <input type="date" id="ce" value="${esc(c.ends_at)}"><p><button id="cv">Kaydet</button></p></div>`;
+    const vis=()=>document.querySelectorAll('[data-n]').forEach(d=>d.hidden=!NEED[$('#cy').value].includes(d.dataset.n));$('#cy').onchange=vis;vis();
+    $('#cv').onclick=()=>{
+      const type=$('#cy').value,n=k=>NEED[type].includes(k)?Number($('#c_'+k).value):0;
+      const d={title:$('#ct').value.trim(),type,x:n('x')||null,y:n('y')||null,discount_percent:n('discount_percent'),amount:n('amount'),min_total:n('min_total'),categories:NEED[type].includes('categories')?[...document.querySelectorAll('.cc:checked')].map(e=>e.value):[],starts_at:$('#cs').value||null,ends_at:$('#ce').value||null};
+      const bad=!d.title||(type==='nth'&&!(d.x>=2&&d.discount_percent>0&&d.discount_percent<=100))||(type==='xy'&&!(d.y>=1&&d.x>d.y))||(type==='cart_percent'&&!(d.discount_percent>0&&d.discount_percent<=100))||(type==='cart_fixed'&&!(d.amount>0))||(NEED[type].includes('categories')&&!d.categories.length);
+      if(bad)return alert('Alanları kontrol edin.');
+      run('/rest/v1/campaigns'+(c.id?'?id=eq.'+c.id:''),c.id?'PATCH':'POST',d);
+    };
+  };
+  $('#nc').onclick=()=>edit({type:'nth',x:2,discount_percent:50,categories:['parfum']});
+  $('#view').onclick=e=>{const d=e.target.dataset,c=C.find(c=>c.id===(d.e||d.t||d.d));if(!c)return;if(d.e)edit(c);if(d.t)run('/rest/v1/campaigns?id=eq.'+c.id,'PATCH',{is_active:!c.is_active});if(d.d&&confirm('Kampanya silinsin mi?'))run('/rest/v1/campaigns?id=eq.'+c.id,'DELETE')};
 }
 token?load():login();
 </script></body></html>
