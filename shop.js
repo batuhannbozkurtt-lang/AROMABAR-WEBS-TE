@@ -26,10 +26,9 @@ const CATS=['Parfümler','Çubuklu Oda Kokuları','Su Bazlı Kokular','Kartuşla
 const api=async(p,method='GET',body,h={})=>{const r=await fetch('/api/'+p,{method,headers:h,body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Hata');return d};
 function shopKey(i){const c=String(i.Kod).trim()[0];return c==='W'?'w':c==='U'?'u':'m'}
 function shopImg(i){return 'img/'+shopKey(i)+'.webp'}
-const FIYAT={'CLASSIC 30 ml':430,'LUX 30 ml':490,'DELUX 30 ml':670,'CLASSIC 50 ml':695,'LUX 50 ml':795,'DELUX 50 ml':1195,'CLASSIC 100 ml':1350,'LUX 100 ml':1550,'DELUX 100 ml':2150};
 const VOL=['30 ml','50 ml','100 ml'];shopCart=shopCart.filter(c=>c.urun||VOL.includes(c.ml));
 const series=k=>String(k).split(' ').pop();
-const unit=(k,ml)=>Number((SITE.fiyat||{})[series(k)+' '+ml])||FIYAT[series(k)+' '+ml]||0;
+const unit=(k,ml)=>Number((SITE.fiyatKod||{})[k+' '+ml])||0;
 const price=c=>c.urun?c.f:unit(c.kod,c.ml);
 const KAT={cubuklu:360,'su-bazli':300,kartus:250,nebu:1200},pick={};
 const num=v=>Number(String(v??'').replace(/[^\d.,]/g,'').replace(/\./g,'').replace(',','.'))||0;
@@ -85,6 +84,7 @@ function shopAdd(kod){
   const i=catalog.find(p=>p.Kod===kod);if(!i)return;
   if(out(i.Kod,i.Muadil))return alert('Bu ürün tükendi.');
   const ml=pick[kod];if(!ml)return alert('Lütfen önce ml seçin.');
+  if(!unit(kod,ml))return alert('Fiyat alınamadı, sayfayı yenileyin.');
   const x=shopCart.find(c=>c.kod===kod&&c.ml===ml);x?x.n++:shopCart.push({kod,ad:i.Muadil,ml,n:1});
   shopCount();document.getElementById('closeDetailModal')?.click();drawer();
 }
@@ -126,7 +126,7 @@ function checkout(){
       ['Banka / Kredi Kartı']
         .map((v, i) => `<label class="abSec"><input type="radio" name="od" value="${v}" ${i ? '' : 'checked'}>${v}</label>`)
         .join('') +
-        '<p>Test aşaması: karttan henüz ödeme alınmaz.</p><button class="abBtn">Siparişi Tamamla</button>'
+        '<label class="abSec"><input type="checkbox" name="sozlesme" value="1" required style="width:auto"> <a href="#s=mesafeli" target="_blank">Ön bilgilendirme ve Mesafeli Satış Sözleşmesi</a> metnini okudum, onaylıyorum.</label><p>Test aşaması: karttan henüz ödeme alınmaz.</p><button class="abBtn">Siparişi Tamamla</button>'
     ) +
     '</form>' +
     `<div>${rows(false)}${total() ? `${discount()}${ship().html}<h2>Toplam ${tl(total() + ship().fee)}</h2>` : ''}</div>`,
@@ -148,7 +148,7 @@ document.addEventListener('submit',async e=>{
   }catch(x){alert(x.message)}return}
   Object.assign(payData,v);if(payStep<2){payStep++;return checkout()}
   const p=payData,u=ls('ab_user',null);
-  try{const d=await api('orders','POST',{customer:{name:p.isim+' '+p.soyad,phone:p.tel,email:p.email,city:p.il,district:p.ilce,address:`${p.adres} ${p.daire||''}`.trim(),postal_code:p.posta},c:shopCart});
+  try{const d=await api('orders','POST',{customer:{name:p.isim+' '+p.soyad,phone:p.tel,email:p.email,city:p.il,district:p.ilce,address:`${p.adres} ${p.daire||''}`.trim(),postal_code:p.posta,consent:p.sozlesme==='1'},c:shopCart});
     shopCart=[];payStep=1;shopCount();overlay('shopPay',`<h2>Siparişiniz alındı</h2><p>Sipariş no: ${E(d.order_no)}<br>Toplam: ${tl(Number(d.total))}</p>`)}catch(x){alert(x.message)}
 });
 async function page(k){
@@ -168,7 +168,7 @@ function decorate(){
   document.getElementById('abFoot').innerHTML=`<div class="cols"><div><h4>AROMABAR</h4>${E(g.slogan||'Kaliteli ürünler, hızlı kargo ve kolay iade.')}</div>
    <div><h4>Alışveriş</h4>${CATS.map((t,i)=>link('#k='+i,t)).join('')}</div><div><h4>Kurumsal</h4>${['hakkimizda','iletisim','blog','hesabim'].map(pl).join('')}</div>
    <div><h4>Yardım</h4>${['iade','mesafeli','kvkk','gizlilik'].map(pl).join('')}</div></div>
-   <div class="cols pay"><div>© 2026 AROMABAR</div><div style="display:flex;gap:14px">${['instagram','shopier','whatsapp'].map(k=>safeUrl(g[k])?link(safeUrl(g[k]),k):'').join('')}</div><div><span>VISA</span><span>Mastercard</span><span>troy</span></div></div>`;
+   <div class="cols pay"><div>© ${new Date().getFullYear()} AROMABAR</div><div style="display:flex;gap:14px">${['instagram','shopier','whatsapp'].map(k=>safeUrl(g[k])?link(safeUrl(g[k]),k):'').join('')}</div><div></div></div>`;
   if(IMZA)document.querySelector('#abFoot .pay > div').appendChild(IMZA);
   (SITE.kartlar||[]).forEach((c,i)=>{const el=document.getElementById('homeGrid')?.children[i];if(!el||!c)return;
     const h=el.querySelector('h2,h3,[class*="title"]');if(h&&c.baslik)h.textContent=c.baslik;

@@ -1,6 +1,5 @@
-/* AROMABAR — Supabase köprüsü. sheet-bridge.js'ten SONRA yüklenir.
- * Katalog, ürünler, içerik ve sipariş Supabase + Worker'a gider;
- * diğer /api/ çağrıları (personel, satış, eksikler vb.) eski sistemde kalır. */
+/* AROMABAR — Supabase köprüsü. Katalog, ürünler, içerik ve sipariş Supabase + Worker'a gider;
+ * Personel, satış ve eksikler bölümleri kapalıdır. */
 (function () {
   const SB = 'https://bsxjllxopskretjyimrr.supabase.co';
   const KEY = 'sb_publishable_SQdrRK7lxZo-6uflr9A4BA_XxsD_4iM';
@@ -23,16 +22,15 @@
   const G = { M: 'Erkek', W: 'Kadın', U: 'Unisex' };
 
   async function content() {
-    const [rows, camps, list, before] = await Promise.all([
+    const [rows, camps, list] = await Promise.all([
       get('site_settings?select=key,value'), get('campaigns?select=*&is_active=eq.true'), products(),
-      old('/api/content').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), // panele henüz girilmemiş yazılar
     ]);
-    const s = Object.assign({}, before, Object.fromEntries(rows.map((r) => [r.key, r.value])));
+    const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     if (s.kargo) s.kargo = { limit: String(s.kargo.limit).replace('.', ','), ucret: String(s.kargo.ucret).replace('.', ',') };
-    s.fiyat = {}; s.stok = []; s['stok-urun'] = [];
+    s.fiyatKod = {}; s.stok = []; s['stok-urun'] = [];
     for (const p of list) {
       if (p.category === 'parfum') {
-        p.product_variants.forEach((v) => { s.fiyat[`${p.code.split(' ').pop()} ${v.label}`] = Number(v.price); });
+        p.product_variants.forEach((v) => { s.fiyatKod[`${p.code} ${v.label}`] = Number(v.price); });
         if (!p.in_stock) s.stok.push(`${p.code}|${p.name}`);
       } else if (!p.in_stock) p.product_variants.forEach((v) => s['stok-urun'].push(v.id));
     }
@@ -72,6 +70,12 @@
       if (method === 'POST' && url === '/api/orders' && !init.headers?.['x-admin-pin']) return await order(JSON.parse(init.body));
     } catch (e) {
       return json({ error: e.message }, 502);
+    }
+    // Eski sistem kaldırıldı: kalan /api/ çağrıları dışarı gitmez
+    if (url.startsWith('/api/')) {
+      if (url.startsWith('/api/campaigns')) return json([]);
+      if (url.startsWith('/api/catalog-pdf')) return json({ available: false });
+      return json({ error: 'Bu özellik kapalı.' }, 404);
     }
     return old(input, init);
   };
