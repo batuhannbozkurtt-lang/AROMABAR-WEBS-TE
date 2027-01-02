@@ -126,13 +126,21 @@ function checkout(){
       ['Banka / Kredi Kartı']
         .map((v, i) => `<label class="abSec"><input type="radio" name="od" value="${v}" ${i ? '' : 'checked'}>${v}</label>`)
         .join('') +
-        '<label class="abSec"><input type="checkbox" name="sozlesme" value="1" required style="width:auto"> <a href="#s=mesafeli" target="_blank">Ön bilgilendirme ve Mesafeli Satış Sözleşmesi</a> metnini okudum, onaylıyorum.</label><p>Test aşaması: karttan henüz ödeme alınmaz.</p><button class="abBtn">Siparişi Tamamla</button>'
+        '<label class="abSec"><input type="checkbox" name="sozlesme" value="1" required style="width:auto"> <a href="#s=mesafeli" target="_blank">Ön bilgilendirme ve Mesafeli Satış Sözleşmesi</a> metnini okudum, onaylıyorum.</label><p>Test aşaması: karttan henüz ödeme alınmaz.</p><div id="abTurnstile"></div><button class="abBtn">Siparişi Tamamla</button>'
     ) +
     '</form>' +
     `<div>${rows(false)}${total() ? `${discount()}${ship().html}<h2>Toplam ${tl(total() + ship().fee)}</h2>` : ''}</div>`,
   true
 );
+  showTurnstile();
 }
+// Sahte sipariş koruması (Cloudflare Turnstile)
+let tsKey=null;
+fetch('https://aromabar-api.batuhann-bozkurtt.workers.dev/config').then(r=>r.json()).then(d=>{
+  if(!d.turnstile)return;tsKey=d.turnstile;
+  const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sc.onload=showTurnstile;document.head.appendChild(sc);
+}).catch(()=>{});
+function showTurnstile(){const el=document.getElementById('abTurnstile');if(el&&tsKey&&window.turnstile&&!el.childElementCount)turnstile.render(el,{sitekey:tsKey})}
 document.addEventListener('submit',async e=>{
   const f=e.target;if(f.id!=='abPayForm'&&f.id!=='abLogin')return;e.preventDefault();
   const v=Object.fromEntries(new FormData(f));
@@ -148,8 +156,8 @@ document.addEventListener('submit',async e=>{
   }catch(x){alert(x.message)}return}
   Object.assign(payData,v);if(payStep<2){payStep++;return checkout()}
   const p=payData,u=ls('ab_user',null);
-  try{const d=await api('orders','POST',{customer:{name:p.isim+' '+p.soyad,phone:p.tel,email:p.email,city:p.il,district:p.ilce,address:`${p.adres} ${p.daire||''}`.trim(),postal_code:p.posta,consent:p.sozlesme==='1'},c:shopCart});
-    shopCart=[];payStep=1;shopCount();overlay('shopPay',`<h2>Siparişiniz alındı</h2><p>Sipariş no: ${E(d.order_no)}<br>Toplam: ${tl(Number(d.total))}</p>`)}catch(x){alert(x.message)}
+  try{const d=await api('orders','POST',{customer:{name:p.isim+' '+p.soyad,phone:p.tel,email:p.email,city:p.il,district:p.ilce,address:`${p.adres} ${p.daire||''}`.trim(),postal_code:p.posta,consent:p.sozlesme==='1'},turnstile:v['cf-turnstile-response'],c:shopCart});
+    shopCart=[];payStep=1;shopCount();overlay('shopPay',`<h2>Siparişiniz alındı</h2><p>Sipariş no: ${E(d.order_no)}<br>Toplam: ${tl(Number(d.total))}</p>`)}catch(x){alert(x.message);window.turnstile?.reset()}
 });
 async function page(k){
   if(k==='hesabim'){const u=ls('ab_user',null);

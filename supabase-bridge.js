@@ -47,7 +47,7 @@
       if (!v) throw new Error(`${c.ad} artık satışta değil, sepetten çıkarın.`);
       return { product_id: p.id, variant_id: v.id, code: p.category === 'parfum' ? p.code : '', name: p.name, label: v.label, qty: c.n };
     });
-    return old(`${WORKER}/create-order`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, customer: b.customer }) });
+    return old(`${WORKER}/create-order`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, customer: b.customer, turnstile: b.turnstile }) });
   }
 
   window.SHOP_API = '/api/catalog';
